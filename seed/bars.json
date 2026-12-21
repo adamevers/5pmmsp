@@ -250,6 +250,52 @@
       ]
     },
     {
+      "slug": "8th-street-grill",
+      "name": "8th Street Grill",
+      "city": "minneapolis",
+      "neighborhood": "downtown",
+      "lat": 44.9753,
+      "lng": -93.2728,
+      "website": "https://www.8thstreetgrillmn.com",
+      "phone": "+16123495717",
+      "instagram": "8thstreetgrill",
+      "address": "800 Marquette Ave",
+      "state": "MN",
+      "zip": "55402",
+      "patio": 1,
+      "price": 2,
+      "category": "bar-restaurant",
+      "seating": "Booths, Tables, Bar stools",
+      "food": "American, Burgers, Sandwiches",
+      "verified": 0,
+      "hours": [
+        {
+          "dow_mask": 15,
+          "start_min": 660,
+          "end_min": 1380
+        },
+        {
+          "dow_mask": 48,
+          "start_min": 660,
+          "end_min": 60
+        },
+        {
+          "dow_mask": 64,
+          "start_min": 660,
+          "end_min": 1320
+        }
+      ],
+      "hh": [
+        {
+          "dow_mask": 31,
+          "start_min": 900,
+          "end_min": 1140,
+          "deals": "Discounted taps, wine and call drinks"
+        }
+      ],
+      "notes": "HH is image-only on the official site, so unconfirmed at source. Mon-Fri 3-7 PM is agreed by Meet Minneapolis and other listings. Those also claim all-day HH Sat-Sun, which thehappyhourfinder contradicts, so the weekend window is deliberately NOT listed pending confirmation with the bar. Reported deals: $1 off beers, $6 wine, $5.75 call drinks."
+    },
+    {
       "slug": "admiral-ds-waterfront-tavern",
       "name": "Admiral D's Waterfront Tavern",
       "city": "white-bear-lake",
@@ -3639,7 +3685,8 @@
       "category": "cocktail-bar",
       "seating": "Booths, Tables, Bar stools",
       "food": "American, Small plates",
-      "verified": 0,
+      "verified": 1,
+      "last_verified": "2026-08-28",
       "hours": [
         {
           "dow_mask": 12,
@@ -3664,13 +3711,13 @@
       ],
       "hh": [
         {
-          "dow_mask": 31,
+          "dow_mask": 96,
           "start_min": 900,
           "end_min": 1080,
           "deals": "Cocktail + tap specials, live music later"
         }
       ],
-      "notes": "No HH published on official site."
+      "notes": "HH Sat-Sun 3-6 PM only, corrected by the venue via Instagram comment on their @5pmmsp feature (2026-08-28); previously listed Mon-Fri as an unverified guess. Not published on official site."
     },
     {
       "slug": "indeed-brewing",
@@ -9626,6 +9673,57 @@
           "deals": "$2 off full pours of beer"
         }
       ]
+    },
+    {
+      "slug": "ono-hawaiian-plates-north-loop",
+      "name": "Ono Hawaiian Plates (North Loop)",
+      "city": "minneapolis",
+      "neighborhood": "north-loop",
+      "lat": 44.9838,
+      "lng": -93.2738,
+      "website": "https://onohawaiianplates.com",
+      "phone": "+18083658802",
+      "instagram": "onohawaiianplates",
+      "address": "337 N Washington Ave",
+      "state": "MN",
+      "zip": "55401",
+      "price": 2,
+      "category": "bar-restaurant",
+      "seating": "Tables, Bar stools",
+      "food": "Hawaiian, Plate lunch, Tiki cocktails",
+      "verified": 1,
+      "last_verified": "2026-12-20",
+      "hours": [
+        {
+          "dow_mask": 14,
+          "start_min": 660,
+          "end_min": 1320
+        },
+        {
+          "dow_mask": 16,
+          "start_min": 660,
+          "end_min": 1440
+        },
+        {
+          "dow_mask": 32,
+          "start_min": 720,
+          "end_min": 1440
+        },
+        {
+          "dow_mask": 64,
+          "start_min": 720,
+          "end_min": 1320
+        }
+      ],
+      "hh": [
+        {
+          "dow_mask": 127,
+          "start_min": 900,
+          "end_min": 1080,
+          "deals": "Food and drink specials, ordered from the bar"
+        }
+      ],
+      "notes": "Full tiki bar. HH is dine-in only and must be ordered at the bar; the specific deals are posted as an image on their menu page."
     }
   ]
 }
