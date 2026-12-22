@@ -32,7 +32,9 @@ most beloved illuminated sign in the state.
   with a 45°-rotated "5PM" panel inside (echoing Grain Belt's diamond).
 - **The wordmark:** `5PM MSP` in Big Shoulders Display 800, filament amber, each
   letter wrapped in a `<span>` that lights in sequence (the bulb animation).
-  Always honors `prefers-reduced-motion` — when reduced, all letters sit lit.
+  The sequence plays once on load and the letters settle fully lit (readable).
+  Under `prefers-reduced-motion` there is no animation — all letters sit lit.
+  Tagline under it: `HAPPY HOURS · MPLS + ST PAUL`.
 
 ## Color
 

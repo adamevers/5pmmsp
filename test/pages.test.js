@@ -275,3 +275,24 @@ test('layout loads our own analytics, not Simple Analytics', () => {
   assert.match(html, /src="https:\/\/a\.adamevers\.dev\/a\.js" data-site="5pmmsp\.com"/);
   assert.doesNotMatch(html, /simpleanalytics/);
 });
+
+test('header uses the approved tagline, not the retired one', () => {
+  const html = layout({ title: 't', desc: 'd', body: '' });
+  assert.match(html, /<p class="tag"><span>HAPPY HOURS<\/span> · <b>MPLS \+ ST PAUL<\/b><\/p>/);
+  assert.doesNotMatch(html, /lit up nightly/i);
+});
+
+test('wordmark plays the bulb sequence once, settles lit, and has a static reduced-motion version', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.wordmark \.l\{[^}]*\}/)[0];
+  assert.doesNotMatch(rule, /infinite/);
+  assert.match(rule, /\bboth\b|forwards/);
+  assert.match(css, /@keyframes bulb\{[^@]*100%\{opacity:1/);
+  assert.match(css, /prefers-reduced-motion: reduce\)\{\.wordmark \.l\{animation:none;opacity:1/);
+});
+
+test('roulette button keeps its accessible name', async () => {
+  const { html } = await body('/');
+  assert.match(html, /<button class="dice-fab" data-roulette aria-label="Bar roulette — jump to a random open bar"/);
+});
