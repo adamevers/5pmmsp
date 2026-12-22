@@ -1,6 +1,6 @@
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
 import { layout, barCard, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate } from './lib/html.js';
-import { allBarsWithHH, barBySlug, hoodCounts, hoodName, CITIES, HOODS } from './lib/data.js';
+import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, isActive, nextStart, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
 import { hoodIntro, statLine } from './lib/hoods.js';
@@ -99,21 +99,40 @@ ${FILTERS}
 }
 
 export async function hoodPage({ env, params }) {
-  if (!HOODS[params.hood]) return null;
+  if (params.hood === 'como') {
+    const counts = await hoodCounts(env.DB);
+    const choices = Object.entries(COMO_CITIES).map(([slug, city]) => ({
+      slug, name: placeLabel({ city, neighborhood: slug }),
+      count: counts.find(h => h.slug === slug)?.count || 0,
+    }));
+    return html(layout({
+      title: 'Como happy hours — Minneapolis and St Paul — 5PM MSP',
+      desc: 'Choose Como in Minneapolis or Como in St Paul.',
+      path: '/como',
+      body: `<p class="crumb"><a href="/">home</a> / <a href="/neighborhoods">neighborhoods</a></p>
+<div class="hoodline"><h2>Which Como?</h2></div>
+${hoodChips(choices)}`,
+    }));
+  }
+  if (!Object.hasOwn(HOODS, params.hood)) return null;
   const now = nowInChicago();
-  const bars = (await allBarsWithHH(env.DB)).filter(b => b.neighborhood === params.hood);
-  if (!bars.length) return null;
+  const comoCity = COMO_CITIES[params.hood];
+  const bars = (await allBarsWithHH(env.DB)).filter(b =>
+    b.neighborhood === params.hood && (!comoCity || b.city === comoCity));
+  if (!bars.length && !comoCity) return null;
   const name = hoodName(params.hood);
-  const city = cityName(bars[0].city);
+  const citySlug = comoCity || bars[0].city;
+  const city = cityName(citySlug);
   const intro = hoodIntro(params.hood, bars);
   return html(layout({
     title: `${name} happy hours — ${city} — 5PM MSP`,
     desc: `Every happy hour we track in ${name}, ${city} — ${bars.length} bars with times, deals, and what's running right now.`,
     path: `/${params.hood}`,
-    ogImage: `/og/hood/${params.hood}.png`,
+    ogImage: bars.length ? `/og/hood/${params.hood}.png` : '/og.png',
+    noindex: !bars.length,
     wide: true,
     body: `
-<p class="crumb"><a href="/">home</a> / ${CITIES[bars[0].city] ? `<a href="/${esc(bars[0].city)}">${esc(city)}</a>` : esc(city)}</p>
+<p class="crumb"><a href="/">home</a> / <a href="/${esc(citySlug)}">${esc(city)}</a></p>
 <div class="hoodline"><h2>${esc(name)}</h2><em data-count>${bars.length} bars</em><time data-clock>${clock(now)}</time></div>
 ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
 ${FILTERS}
@@ -122,14 +141,14 @@ ${dayLinks()}
 <p class="hint">missing a bar? <a href="/submit" style="color:var(--filament)">add it</a></p>`,
     jsonld: [
       listJsonLd({
-        name: `${name} happy hours`,
+        name: `${name}, ${city} happy hours`,
         description: intro,
         path: `/${params.hood}`,
         bars,
       }),
       breadcrumbJsonLd([
         { name: 'Home', path: '/' },
-        ...(CITIES[bars[0].city] ? [{ name: city, path: `/${bars[0].city}` }] : []),
+        { name: city, path: `/${citySlug}` },
         { name, path: `/${params.hood}` },
       ]),
     ],
@@ -138,19 +157,19 @@ ${dayLinks()}
 
 export async function cityPage({ env, params }) {
   const city = params.city;
-  if (!CITIES[city]) return null;
+  if (!Object.hasOwn(CITIES, city)) return null;
   const now = nowInChicago();
   const bars = (await allBarsWithHH(env.DB)).filter(b => b.city === city);
-  const hoods = (await hoodCounts(env.DB)).filter(h => h.city === city);
+  const hoods = (await hoodCounts(env.DB)).filter(h => h.city === city && h.slug !== city);
   if (!bars.length) return null;
-  const label = cityName(city);
+  const label = hoods.length ? cityName(city) : placeLabel(bars[0]);
   const intro = [
-    `Happy hours across ${label}, spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.`,
+    hoods.length ? `Happy hours across ${label}, spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.` : `Happy hours across ${label}.`,
     statLine(bars),
   ].filter(Boolean).join(' ');
   return html(layout({
     title: `${label} happy hours — 5PM MSP`,
-    desc: `Happy hours across ${label} — ${bars.length} bars by neighborhood, time, and deal, with live status on every listing.`,
+    desc: `Happy hours across ${label} — ${bars.length} bars by time and deal, with live status on every listing.`,
     path: `/${city}`,
     ogImage: `/og/city/${city}.png`,
     wide: true,
@@ -158,7 +177,7 @@ export async function cityPage({ env, params }) {
 <p class="crumb"><a href="/">home</a></p>
 <div class="hoodline"><h2>${esc(label)}</h2><em data-count>${bars.length} bars</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
-${hoodChips(hoods)}
+${hoods.length ? hoodChips(hoods) : ''}
 ${FILTERS}
 <div data-cards>${bars.map(b => barCard(b, now)).join('')}</div>
 ${dayLinks()}`,
@@ -438,6 +457,11 @@ export async function barPage({ env, params, url, ctx }) {
     [/\bsushi\b/gi, '🍣'],
   ];
   const emojify = s => EMOJIFY.reduce((t, [re, em]) => t.replace(re, em), s);
+  const crumbs = [
+    { name: 'Home', path: '/' },
+    { name: bar.neighborhood ? cityName(bar.city) : placeLabel(bar), path: `/${bar.city}` },
+    ...(bar.neighborhood ? [{ name: hoodName(bar.neighborhood), path: `/${bar.neighborhood}` }] : []),
+  ];
   const fullAddr = bar.address
     ? `${bar.address}, ${cityName(bar.city)}, ${bar.state || 'MN'}${bar.zip ? ' ' + bar.zip : ''}`
     : '';
@@ -447,7 +471,7 @@ export async function barPage({ env, params, url, ctx }) {
   const shareUrl = `https://5pmmsp.com/bar/${bar.slug}`
     + `?utm_source=share&utm_medium=text&utm_campaign=bar_share&s=${shareId}`;
   const shareText = [
-    `Happy hour at ${bar.name} (${hoodName(bar.neighborhood)})`,
+    `Happy hour at ${bar.name} (${placeLabel(bar)})`,
     ...bar.hh.map(h => `${fmtDows(h.dow_mask)}: ${fmtWindow(h)}`),
     dealLine && `“${emojify(dealLine)}”`,
     fullAddr,
@@ -461,13 +485,13 @@ export async function barPage({ env, params, url, ctx }) {
     ? `${fmtDows(bar.hh[0].dow_mask)} ${fmtWindow(bar.hh[0])}`
     : '';
   const metaDesc = [
-    `${bar.name} happy hour in ${hoodName(bar.neighborhood)}, ${cityName(bar.city)}.`,
+    `${bar.name} happy hour in ${placeLabel(bar)}.`,
     windowSummary && `${windowSummary}.`,
     dealLine,
   ].filter(Boolean).join(' ').slice(0, 200);
 
   return html(layout({
-    title: `${bar.name} happy hour — ${hoodName(bar.neighborhood)}, ${cityName(bar.city)} — 5PM MSP`,
+    title: `${bar.name} happy hour — ${placeLabel(bar)} — 5PM MSP`,
     desc: metaDesc,
     path: `/bar/${bar.slug}`,
     ogImage: `/og/bar/${bar.slug}.png`,
@@ -475,12 +499,12 @@ export async function barPage({ env, params, url, ctx }) {
     // they're dropped from every listing and told not to stay in the index.
     noindex: !!bar.closed,
     body: `
-<p class="crumb"><a href="/">home</a> / <a href="/${esc(bar.neighborhood)}">${esc(hoodName(bar.neighborhood))}</a></p>
+<p class="crumb">${crumbs.map(c => `<a href="${esc(c.path)}">${esc(c.name)}</a>`).join(' / ')}</p>
 <div class="bar-head"><h2>${esc(bar.name)}</h2><div class="bar-actions">${favBtn(bar, favN)}</div></div>
 ${bar.closed ? `<div class="closed-note"><b>Permanently closed.</b> ${esc(bar.closed_note || '')} This page stays up so old links still work, but the bar is off our lists.</div>` : ''}
 <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
 ${priceMarks(bar.price)}
-<p class="loc">${esc(hoodName(bar.neighborhood))} · ${esc(cityName(bar.city))}</p>
+<p class="loc">${esc(placeLabel(bar, ' · '))}</p>
 ${hoursPanel}
 ${dealQuotes}
 <div class="bar-links">
@@ -516,9 +540,7 @@ ${ok === 'report' ? '<div class="ok-note">Got it — thanks. We review every rep
     jsonld: [
       barJsonLd(bar, { description: metaDesc }),
       breadcrumbJsonLd([
-        { name: 'Home', path: '/' },
-        ...(CITIES[bar.city] ? [{ name: cityName(bar.city), path: `/${bar.city}` }] : []),
-        { name: hoodName(bar.neighborhood), path: `/${bar.neighborhood}` },
+        ...crumbs,
         { name: bar.name, path: `/bar/${bar.slug}` },
       ]),
     ],
@@ -539,8 +561,8 @@ ${ok ? '<div class="ok-note">Thanks — it\'s in the review queue. Verified list
   <input type="text" name="website2" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label for="s-name">Bar name</label>
   <input id="s-name" name="name" required>
-  <label for="s-hood">Neighborhood</label>
-  <input id="s-hood" name="neighborhood" required placeholder="e.g. Nordeast">
+  <label for="s-hood">City and neighborhood, if known</label>
+  <input id="s-hood" name="neighborhood" required placeholder="e.g. Como, St Paul or Eagan, MN">
   <label for="s-deal">Happy hour (days, times, deals)</label>
   <textarea id="s-deal" name="detail" rows="3" required placeholder="Mon–Fri 3–6, $2 off taps, half-price wings"></textarea>
   <label for="s-web">Bar website (helps us verify)</label>

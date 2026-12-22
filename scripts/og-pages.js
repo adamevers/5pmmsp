@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import { decompress } from 'wawoff2';
-import { CITIES, HOODS, hoodName, priceLabel } from '../src/lib/data.js';
+import { CITIES, HOODS, hoodName, location, placeLabel, priceLabel } from '../src/lib/data.js';
 import { fmtWindow, fmtDows } from '../src/lib/time.js';
 
 const rel = p => fileURLToPath(new URL(p, import.meta.url));
@@ -148,10 +148,7 @@ const diamond = (cx, cy, r, fill) =>
 // ── bar card ───────────────────────────────────────────────────────────────
 function barSvg(bar) {
   const name = autosize(bar.name, { font: 'display', maxWidth: 1008, maxLines: 2, start: 96, min: 48 });
-  // In the suburbs the hood and the city are the same slug, so don't print
-  // "ROSEMOUNT · ROSEMOUNT".
-  const hood = hoodName(bar.neighborhood), city = CITIES[bar.city] || bar.city;
-  const place = hood === city ? city : `${hood} · ${city}`;
+  const place = placeLabel(bar, ' · ');
 
   // Vertical rhythm as a cursor, so a two-line name pushes everything below it
   // down instead of overlapping the eyebrow or colliding with the footer.
@@ -229,7 +226,8 @@ function listSvg({ eyebrow, title, count, names }) {
 }
 
 // ── drive ──────────────────────────────────────────────────────────────────
-const { bars } = JSON.parse(readFileSync(rel('../seed/bars.json'), 'utf8'));
+const { bars: rows } = JSON.parse(readFileSync(rel('../seed/bars.json'), 'utf8'));
+const bars = rows.map(b => ({ ...b, ...location(b) }));
 const only = process.argv[2];
 const want = kind => !only || only === kind;
 let n = 0, bytes = 0;
@@ -246,6 +244,7 @@ if (want('hoods')) {
   dir('hood');
   const byHood = new Map();
   for (const b of bars) {
+    if (b.closed || !b.neighborhood) continue;
     if (!byHood.has(b.neighborhood)) byHood.set(b.neighborhood, []);
     byHood.get(b.neighborhood).push(b);
   }
@@ -266,6 +265,7 @@ if (want('cities')) {
   dir('city');
   const byCity = new Map();
   for (const b of bars) {
+    if (b.closed) continue;
     if (!byCity.has(b.city)) byCity.set(b.city, []);
     byCity.get(b.city).push(b);
   }
@@ -273,7 +273,7 @@ if (want('cities')) {
     if (!CITIES[slug]) continue;
     bytes += render(listSvg({
       eyebrow: 'Twin Cities',
-      title: `${CITIES[slug]} happy hours`,
+      title: `${list[0].neighborhood ? CITIES[slug] : placeLabel(list[0])} happy hours`,
       count: list.length,
       names: list.map(b => b.name),
     }), rel(`../public/og/city/${slug}.png`));

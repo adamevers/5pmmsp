@@ -3,7 +3,7 @@
 // noindex. Every mutation: admin_log before/after. D1 is the source of truth;
 // scripts/export.js snapshots it back to seed/bars.json.
 import { esc } from './lib/html.js';
-import { CITIES, HOODS, CATEGORIES, hoodName, barBySlug } from './lib/data.js';
+import { CITIES, HOODS, CATEGORIES, location, placeLabel, barBySlug } from './lib/data.js';
 import { isAdmin, tokenOk, sessionCookie, clearCookie, sameOrigin } from './lib/auth.js';
 import { DAYS, timeFromMinutes, parseWindows, barFromForm, fmtPhone } from './lib/adminform.js';
 
@@ -154,7 +154,7 @@ async function dash({ env, url }) {
   const loved = (await db.prepare(
     'SELECT slug, n FROM fav_counts WHERE n > 0 ORDER BY n DESC LIMIT 8').all()).results;
   const found = q ? (await db.prepare(
-    'SELECT slug, name, neighborhood FROM bars WHERE name LIKE ? ORDER BY name LIMIT 25')
+    'SELECT slug, name, city, state, neighborhood FROM bars WHERE name LIKE ? ORDER BY name LIMIT 25')
     .bind(`%${q}%`).all()).results : [];
 
   return page('Dashboard', `${topBar()}
@@ -173,7 +173,7 @@ ${pending.length ? pending.map(submissionCard).join('') : '<p class="meta">Queue
 <h2>Find a bar</h2>
 <form method="get" action="/admin"><input name="q" value="${esc(q)}" placeholder="name…" autocomplete="off"></form>
 ${found.map(b => `<div class="card"><a href="/admin/bar/${esc(b.slug)}"><b>${esc(b.name)}</b></a>
- <span class="meta">· ${esc(hoodName(b.neighborhood))}</span></div>`).join('')}
+ <span class="meta">· ${esc(placeLabel(b))}</span></div>`).join('')}
 ${q && !found.length ? '<p class="meta">No matches.</p>' : ''}
 <p><a class="btn" href="/admin/new">+ Add a bar</a></p>
 
@@ -262,7 +262,7 @@ ${isNew ? '<label>Slug (kebab-case, permanent)</label><input name="slug" value="
 <label>Name</label><input name="name" value="${esc(bar.name || '')}">
 <div class="grid2">
 <div><label>City</label>${sel('city', CITIES, bar.city)}</div>
-<div><label>Neighborhood</label>${sel('neighborhood', HOODS, bar.neighborhood)}</div>
+<div><label>Neighborhood</label>${sel('neighborhood', { ...HOODS, 'como-minneapolis': 'Como (Minneapolis)', 'como-st-paul': 'Como (St Paul)' }, location(bar).neighborhood, '—')}</div>
 <div><label>Lat</label><input name="lat" inputmode="decimal" value="${bar.lat ?? ''}"></div>
 <div><label>Lng</label><input name="lng" inputmode="decimal" value="${bar.lng ?? ''}"></div>
 </div>

@@ -11,6 +11,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { storageLocation } from '../src/lib/data.js';
+
 const q = s => `'${String(s ?? '').replace(/'/g, "''")}'`;
 
 const BAR_COLS = [
@@ -38,7 +40,7 @@ export function emitSql(bars) {
   const updates = BAR_COLS.filter(c => c !== 'slug')
     .map(c => `${c}=excluded.${c}`).join(', ');
   for (const b of bars) {
-    sql += `INSERT INTO bars (${BAR_COLS.join(', ')}) VALUES (${barValues(b).join(', ')})\n` +
+    sql += `INSERT INTO bars (${BAR_COLS.join(', ')}) VALUES (${barValues({ ...b, ...storageLocation(b) }).join(', ')})\n` +
       `  ON CONFLICT(slug) DO UPDATE SET ${updates};\n`;
     sql += `DELETE FROM happy_hours WHERE bar_id = (SELECT id FROM bars WHERE slug = ${q(b.slug)});\n`;
     for (const hh of b.hh) {
