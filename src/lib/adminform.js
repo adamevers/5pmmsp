@@ -1,3 +1,4 @@
+import { checkedDate, dealSource } from './verification.js';
 // Pure helpers for the /admin forms — parsing window-editor rows and bar
 // fields out of a FormData/URLSearchParams. No Workers APIs so node:test can
 // exercise them directly.
@@ -70,9 +71,10 @@ export function normalizeInstagram(raw) {
 
 /** Bar fields + validation from an editor form. Slug passed separately
  * (immutable on edit, form-supplied on create). */
-export function barFromForm(form, slug) {
+export function barFromForm(form, slug, before) {
   const g = n => String(form.get(n) || '').trim();
   const errors = [];
+  const hh = parseWindows(form, 'hh', { deals: true });
   const bar = {
     slug, name: g('name'), city: g('city'), neighborhood: g('neighborhood'),
     lat: Number(g('lat')), lng: Number(g('lng')), website: g('website'),
@@ -82,7 +84,7 @@ export function barFromForm(form, slug) {
     price: g('price') ? Number(g('price')) : null,
     category: g('category'), seating: g('seating'), food: g('food'),
     notes: g('notes'), verified: form.get('verified') ? 1 : 0,
-    last_verified: g('last_verified') || null,
+    last_verified: g('last_verified') || null, deal_source: g('deal_source') || null,
     phone: g('phone') ? normalizePhone(g('phone')) : null,
     instagram: g('instagram') ? normalizeInstagram(g('instagram')) : null,
     closed: form.get('closed') ? 1 : 0,
@@ -98,8 +100,19 @@ export function barFromForm(form, slug) {
   if (bar.category && !CATEGORIES[bar.category]) errors.push(`Unknown category "${bar.category}".`);
   if (g('phone') && !bar.phone) errors.push('Phone must be a 10-digit US number.');
   if (g('instagram') && !bar.instagram) errors.push('Instagram must be a handle (letters, numbers, dots, underscores).');
-  if (bar.verified && bar.last_verified && !/^\d{4}-\d{2}-\d{2}$/.test(bar.last_verified))
-    errors.push('last_verified must be YYYY-MM-DD.');
-  if (!bar.verified) bar.last_verified = null;
-  return { bar, errors };
+  if (bar.verified && form.get('revoke')) errors.push('Choose either confirmation or recheck.');
+  if (bar.verified) {
+    if (!checkedDate(bar.last_verified)) errors.push('Enter a valid check date through today.');
+    if (!dealSource(bar)) errors.push('Link to a deal or menu page on the venue’s own website.');
+  } else if (before) {
+    const windows = rows => rows.map(h =>
+      JSON.stringify([h.dow_mask, h.start_min, h.end_min, h.deals])).sort().join();
+    const sameVenue = ['website', 'name', 'address', 'city'].every(k => before[k] === bar[k]);
+    if (sameVenue && !form.get('revoke') && !bar.closed && windows(before.hh) === windows(hh)) {
+      bar.verified = before.verified;
+    }
+    bar.last_verified = before.last_verified;
+    bar.deal_source = before.deal_source;
+  }
+  return { bar, hh, errors };
 }

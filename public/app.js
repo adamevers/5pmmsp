@@ -1,5 +1,5 @@
 // Client enhancements: live clock + countdowns, near-me sort, filters,
-// favorites (localStorage), share + report modals, info tooltip, platform-aware
+// favorites (localStorage), share + report modals, platform-aware
 // directions. Privacy: geolocation + distance math stay on this device.
 (() => {
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -180,6 +180,7 @@
       let show = matchesStatus(c);
       if (show) for (const [f, vals] of Object.entries(groups)) {
         if (f === 'saved') { if (!favs.has(c.dataset.slug)) show = false; }
+        else if (f === 'verified') { if (c.dataset.check !== 'current') show = false; }
         else if (vals[0] === undefined) { if (!m || !m[f]) show = false; }      // boolean flag
         else if (!m || !vals.includes(String(m[f]))) show = false;              // value match
       }
@@ -240,21 +241,6 @@
       .catch(() => {});
   }
   filtersReady = true;
-
-  // ---------- info tooltip (last-verified ⓘ) — floats above everything ----------
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-info]');
-    if (!b) { document.querySelectorAll('.info-pop.show').forEach(p => p.classList.remove('show')); return; }
-    e.preventDefault(); e.stopPropagation();
-    let pop = b.querySelector('.info-pop');
-    if (!pop) {
-      pop = document.createElement('span');
-      pop.className = 'info-pop';
-      pop.textContent = b.dataset.info;
-      b.appendChild(pop);
-    }
-    pop.classList.toggle('show');
-  });
 
   // ---------- bar roulette: slow tumble, land, confetti, View or Roll again ----------
   function confetti() {

@@ -126,7 +126,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 .card .chip{border-color:rgba(38,34,28,.22);color:#5C544A}
 .card .chip.verified{border-color:var(--brew-green);color:var(--brew-green)}
 .card .chip.cat{border-color:#C99A3A;color:#8A5A12}
-.card .chip.unverified{border-color:rgba(38,34,28,.22);color:#7A6F5D}
+.card .chip.unknown{border-color:rgba(38,34,28,.22);color:#7A6F5D}
 .card .flag{color:#6B6250}
 .card .price .on{color:#B26B00}
 .card .price .off{color:#C9BDA6}
@@ -148,7 +148,7 @@ header .tag b{color:var(--enamel);font-weight:500}
       padding:6px 9px;border-radius:6px;border:1px solid #2A3A5E;color:var(--dim);background:transparent}
 .chip.verified{border-color:var(--brew-green);color:#8FD6B0}
 .chip.verified::before{content:"◆ "}
-.chip.unverified{border-color:#3A4A66;color:var(--dim)}
+.chip.unknown{border-color:#3A4A66;color:var(--dim)}
 .chip.cat{border-color:rgba(255,184,77,.5);color:var(--filament)}
 
 /* price tier — bright amber for the level, dim for the rest */
@@ -255,17 +255,11 @@ header .tag b{color:var(--enamel);font-weight:500}
 .fav .ico,.act .ico{color:inherit}
 .fav[aria-pressed="true"]{color:var(--cap-red)}
 .fav[aria-pressed="true"] .ico{fill:var(--cap-red);stroke:var(--cap-red)}
-.info{background:none;border:0;cursor:pointer;padding:2px;color:var(--dim);line-height:0;
-      position:relative;z-index:2;align-self:center}
-.info:hover{color:var(--filament)}
-.info .ico{color:inherit;width:15px;height:15px}
-/* floats above everything, centered over the ⓘ */
-.info-pop{display:none;position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);
-      z-index:80;white-space:nowrap;font:500 12px/1.4 "IBM Plex Mono";color:var(--ink);background:var(--enamel);
-      box-shadow:0 3px 12px rgba(0,0,0,.45);border-radius:6px;padding:6px 10px}
-.info-pop::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);
-      border:6px solid transparent;border-top-color:var(--enamel)}
-.info-pop.show{display:block}
+.chip.recheck{color:var(--filament);border-color:currentColor}
+.card .chip.recheck{color:#87410D;border-color:currentColor}
+.deal-check{font:500 13px/1.6 "Archivo",sans-serif;margin:10px 0;color:var(--dim)}
+.card .deal-check{color:#5C544A}
+.deal-check a{position:relative;z-index:2;color:inherit;text-decoration:underline;text-underline-offset:3px}
 
 /* whole-card tap target (stretched link) */
 .card--link{position:relative;cursor:pointer}

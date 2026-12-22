@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tokenOk, sessionCookie, isAdmin, sameOrigin } from '../src/lib/auth.js';
 import { minutesFromTime, timeFromMinutes, parseWindows, barFromForm } from '../src/lib/adminform.js';
+import worker from '../src/worker.js';
 
 const env = { ADMIN_TOKEN: 'test-secret-token' };
 const req = (cookie, url = 'https://5pmmsp.com/admin') =>
@@ -76,7 +77,7 @@ test('barFromForm validates and normalizes', () => {
   const good = new URLSearchParams({
     name: 'Test Bar', city: 'minneapolis', neighborhood: 'nordeast',
     lat: '45.0', lng: '-93.2', website: 'https://x.example', price: '2',
-    category: 'dive-bar', verified: 'on', last_verified: '2026-07-01',
+    category: 'dive-bar', verified: 'on', deal_source: 'https://x.example/menu', last_verified: '2026-07-01',
   });
   const ok = barFromForm(good, 'test-bar');
   assert.deepEqual(ok.errors, []);
@@ -89,11 +90,39 @@ test('barFromForm validates and normalizes', () => {
   assert.ok(bad.errors.length >= 5);
   assert.ok(bad.errors.some(e => e.includes('gotham')));
 
-  // unverified clears last_verified
+  // Withdrawing a claim keeps its date.
   const un = barFromForm(new URLSearchParams({
     name: 'X', city: 'minneapolis', neighborhood: 'nordeast', lat: '45', lng: '-93',
     last_verified: '2026-01-01',
   }), 'x');
   assert.equal(un.bar.verified, 0);
-  assert.equal(un.bar.last_verified, null);
+  assert.equal(un.bar.last_verified, '2026-01-01');
+});
+
+test('only accepted reports queue a recheck and withdraw the claim', async () => {
+  for (const action of ['accept', 'reject']) {
+    const writes = [];
+    const DB = {
+      prepare(sql) {
+        return { bind: (...args) => ({
+          first: async () => ({ id: 4, bar_id: 7, bar_slug: 'tap', status: 'pending', kind: 'report', payload: '{}' }),
+          run: async () => writes.push({ sql, args }),
+        }) };
+      },
+      batch: statements => Promise.all(statements.map(s => s.run())),
+    };
+    const request = new Request('https://5pmmsp.com/admin/submission/4', {
+      method: 'POST', headers: { cookie: await sessionCookie(env) },
+      body: new URLSearchParams({ do: action }),
+    });
+    const res = await worker.fetch(request, { ...env, DB }, {});
+    assert.equal(res.status, 302);
+    const resolution = writes.find(w => w.sql.includes('UPDATE submissions'));
+    assert.equal(resolution.args[2], action === 'accept' ? 'queued' : null);
+    const withdrawal = writes.find(w => w.sql.includes('UPDATE bars'));
+    if (action === 'accept') {
+      assert.match(withdrawal.sql, /SET verified = 0 WHERE id = \?/);
+      assert.deepEqual(withdrawal.args, [7]);
+    } else assert.equal(withdrawal, undefined);
+  }
 });

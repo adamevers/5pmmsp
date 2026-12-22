@@ -1,0 +1,48 @@
+export const FRESH_DAYS = 90;
+const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' });
+export const todayChicago = () => calendar.format(new Date());
+
+export function checkedDate(value, today = todayChicago()) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value) || value > today) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) ? value : null;
+}
+
+export function webUrl(value) {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /[\s\\]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || url.port || !/\.[a-z]{2,}$/i.test(url.hostname)) return null;
+    return url;
+  } catch { return null; }
+}
+
+export function dealSource(bar) {
+  if (!bar.deal_source) return null;
+  const site = webUrl(bar.website);
+  const source = bar.website === bar.deal_source ? site : webUrl(bar.deal_source);
+  const host = url => url.hostname.replace(/^www\./, '');
+  if (!site || !source || host(site) !== host(source)) return null;
+  if (!/(?:^|[^a-z])(menus?|happy[-_]?hours?|hh|specials?|deals?|events?|drinks?|food)(?:[^a-z]|$)/i.test(source.pathname)) return null;
+  if (/(^|\.)(facebook|instagram|google|yelp|tripadvisor|linktr|tiktok)\.[^.]+$/.test(host(site))) return null;
+  return source.href;
+}
+
+export function dealCheck(bar, today = todayChicago()) {
+  const date = checkedDate(bar.last_verified, today);
+  const source = dealSource(bar);
+  const complete = Array.isArray(bar.hh) && bar.hh.length && bar.hh.every(h =>
+    typeof h?.deals === 'string' && h.deals.trim() && validWindow(h));
+  const current = !bar.closed && bar.verified === 1 && source && complete && date &&
+    Date.parse(today) - Date.parse(date) <= FRESH_DAYS * 86400000;
+  const state = current ? 'current' : (date || bar.verified) ? 'recheck' : 'unknown';
+  // Legacy menu links help readers but don't establish what was checked.
+  const menu = source ? null : dealSource({ website: bar.website, deal_source: bar.website });
+  return { state, date, source, menu };
+}
+
+export function validWindow(h) {
+  return Number.isInteger(h?.dow_mask) && h.dow_mask > 0 && h.dow_mask <= 127 &&
+    Number.isInteger(h.start_min) && h.start_min >= 0 && h.start_min < 1440 &&
+    Number.isInteger(h.end_min) && h.end_min >= 0 && h.end_min <= 1440 && h.start_min !== h.end_min;
+}

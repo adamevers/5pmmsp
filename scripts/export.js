@@ -39,7 +39,8 @@ export function barsFromRows(barRows, hhRows) {
       if (r.seating) bar.seating = r.seating;
       if (r.food) bar.food = r.food;
       bar.verified = r.verified ? 1 : 0;
-      if (r.verified && r.last_verified) bar.last_verified = r.last_verified;
+      if (r.deal_source) bar.deal_source = r.deal_source;
+      if (r.last_verified) bar.last_verified = r.last_verified;
       const hours = parseHours(r.hours);
       if (hours.length) bar.hours = hours;
       bar.hh = (hhByBar.get(r.id) || [])

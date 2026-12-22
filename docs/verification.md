@@ -1,0 +1,51 @@
+# Deal checks
+
+A reviewer confirms every advertised day, time and deal for this location on
+the venue’s own site. Record the check date in Chicago and the exact menu or
+specials URL. The URL must use HTTP(S), match the website host (ignoring www)
+and have a recognizable menu, happy hour, specials, deals, events, drinks or
+food path. Off-site PDFs and opaque paths stay unverified. This is an editorial
+check. The Worker validates the fields and never fetches the page.
+
+`FRESH_DAYS` in `src/lib/verification.js` controls expiry. Day 90 counts, day
+91 needs recheck. The database flag records the claim. Only a current claim
+appears in Verified. A missing or invalid date cannot establish currency.
+Regular hours drive Open now independently. A permanent closure takes the
+venue off lists and suppresses open status on its archived page.
+
+## Migration and rollback
+
+Apply `migrations/0011_deal_source.sql` once after 0010, before using the new
+editor or seed SQL. It adds one nullable column. Leave existing dates and flags
+in place. Do not backfill from homepages or reseed to migrate. Snapshot D1
+before ingest as described in [the playbook](ingest.md).
+
+Accepting a report keeps the submission in the existing re-verification queue
+and withdraws the claim. For a new check enter the source and actual date,
+tick the confirmation box and save. Edits to the deal without confirmation
+keep the previous date and URL for reference. Earlier editor snapshots are
+in `admin_log`. The existing queue consumer still owns queue completion.
+
+To roll back, restore the previous Worker and assets and leave the nullable
+column in place to preserve evidence. The previous Worker trusts raw flags
+and can show expired badges again. Avoid older seed/export tools during rollback.
+
+## Local review, December 22, 2026
+
+`node scripts/check-counts.js 2026-12-22` reads only the checked-in fixture.
+
+| Listed | Legacy flagged | Current | Needs recheck | Unknown | Regular hours |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 241 | 202 | 0 | 202 | 39 | 162 |
+
+201 flagged checks were from July or August. The December check lacked a
+recorded source too. No venue was reverified from the fixture.
+
+- `npm test` passed 66 tests.
+- Chromium at 375×850 and 1440×850 used local SQLite with one synthetic
+  current deal and no regular hours for that venue. Verified showed one card.
+  The page fit both widths and the source link was reachable on card and detail.
+- Accepting a local report queued it and cleared the flag while retaining the
+  date and source. A confirmed editor save restored the badge.
+- `node scripts/og-pages.js bars` regenerated the share images without
+  time-sensitive badges. Share text and page descriptions carry the live state.

@@ -2,6 +2,7 @@
 // These exist mainly to pin route ORDER: /:day, /:city and /:hood are all
 // one-segment patterns that resolve by falling through on a null return.
 import test from 'node:test';
+import { todayChicago } from '../src/lib/verification.js';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { layout } from '../src/lib/html.js';
@@ -274,4 +275,31 @@ test('layout loads our own analytics, not Simple Analytics', () => {
   const html = layout({ title: 't', desc: 'd', body: '' });
   assert.match(html, /src="https:\/\/a\.adamevers\.dev\/a\.js" data-site="5pmmsp\.com"/);
   assert.doesNotMatch(html, /simpleanalytics/);
+});
+
+test('cards, detail, share, counts and API use the same deal check', async () => {
+  const current = { ...BARS[0], hours: null, last_verified: todayChicago(),
+    deal_source: 'https://example.com/menu?x=1&y=2' };
+  const stale = { ...BARS[1], verified: 1, last_verified: '2001-07-25',
+    website: 'https://late.example', deal_source: 'https://late.example/happy-hour' };
+  const db = fakeDB([current, stale, BARS[2]]);
+  const read = async path => (await worker.fetch(new Request('https://5pmmsp.com' + path),
+    { ...env, DB: db }, {})).text();
+  const home = await read('/');
+  assert.match(home, /data-check="unknown"/);
+  assert.match(home, /data-check="current"/);
+  assert.match(home, /data-check="recheck"/);
+  assert.match(await read('/friday'), /1 of these listings is verified/);
+  for (const html of [home, await read('/bar/grain-belt-tap')]) {
+    assert.match(html, /Verified HH/);
+    assert.match(html, /Hours<\/span>.*Unknown/);
+    assert.match(html, /href="https:\/\/example.com\/menu\?x=1&amp;y=2"/);
+  }
+  const detail = await read('/bar/lowertown-late');
+  assert.match(detail, /Needs recheck · checked July 25 2001/);
+  assert.match(detail, /href="https:\/\/late.example\/happy-hour"/);
+  assert.doesNotMatch(detail, /Verified HH/);
+  const { bars } = JSON.parse(await read('/api/bars.json'));
+  assert.deepEqual(bars.map(b => [b.verified, b.check.state]),
+    [[1, 'current'], [0, 'recheck'], [0, 'unknown']]);
 });

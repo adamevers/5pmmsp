@@ -15,7 +15,7 @@ const q = s => `'${String(s ?? '').replace(/'/g, "''")}'`;
 
 const BAR_COLS = [
   'slug', 'name', 'city', 'neighborhood', 'lat', 'lng', 'website', 'patio',
-  'rooftop', 'skyway', 'verified', 'last_verified', 'notes', 'price',
+  'rooftop', 'skyway', 'verified', 'last_verified', 'deal_source', 'notes', 'price',
   'category', 'seating', 'food', 'hours', 'address', 'state', 'zip',
   'phone', 'instagram', 'closed', 'closed_note',
 ];
@@ -24,7 +24,7 @@ function barValues(b) {
   return [
     q(b.slug), q(b.name), q(b.city), q(b.neighborhood), b.lat, b.lng, q(b.website),
     b.patio ? 1 : 0, b.rooftop ? 1 : 0, b.skyway ? 1 : 0, b.verified ? 1 : 0,
-    b.last_verified ? q(b.last_verified) : 'NULL', q(b.notes),
+    b.last_verified ? q(b.last_verified) : 'NULL', b.deal_source ? q(b.deal_source) : 'NULL', q(b.notes),
     b.price ? b.price : 'NULL', q(b.category), q(b.seating), q(b.food),
     b.hours && b.hours.length ? q(JSON.stringify(b.hours)) : 'NULL',
     b.address ? q(b.address) : 'NULL', q(b.state || 'MN'), b.zip ? q(b.zip) : 'NULL',

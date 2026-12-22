@@ -30,7 +30,7 @@ Remote DB: same two d1 commands with `--remote`.
 
 `seed/bars.json` is the reviewable source of truth for the dataset.
 `verified: 1` only when the deal is confirmed on the bar's own website
-(`last_verified` date required). Everything else renders as unverified.
+with a dated, venue-specific source. See [deal checks](docs/verification.md) for expiry and migration.
 
 `seed/skiplist.json` tracks venues we've already evaluated and intentionally
 did **not** add — `closed` / `no-happy-hour` / `out-of-scope` / `duplicate` —

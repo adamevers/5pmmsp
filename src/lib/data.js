@@ -1,3 +1,4 @@
+import { dealCheck, todayChicago, validWindow } from './verification.js';
 // D1 queries + neighborhood/city display names.
 
 export const CITIES = {
@@ -52,7 +53,12 @@ export const HOODS = {
 export const hoodName = slug => HOODS[slug] || slug;
 
 /** Regular-hours JSON column → array of {dow_mask, start_min, end_min}. */
-const parseHours = s => { try { return s ? JSON.parse(s) : []; } catch { return []; } };
+function parseHours(s) {
+  try {
+    const hours = JSON.parse(s);
+    return Array.isArray(hours) && hours.every(validWindow) ? hours : [];
+  } catch { return []; }
+}
 
 export const CATEGORIES = {
   'cocktail-bar': 'Cocktail Bar', 'bar-restaurant': 'Bar & Restaurant',
@@ -60,6 +66,11 @@ export const CATEGORIES = {
 };
 export const categoryName = slug => CATEGORIES[slug] || '';
 export const priceLabel = n => (n >= 1 && n <= 4 ? '$'.repeat(n) : '');
+
+function listing(bar, hh, today) {
+  const row = { ...bar, hh, hours: parseHours(bar.hours) };
+  return { ...row, check: dealCheck(row, today) };
+}
 
 /**
  * All OPEN bars with their HH windows attached. One query each, joined in JS.
@@ -76,7 +87,8 @@ export async function allBarsWithHH(db) {
     if (!byBar.has(hh.bar_id)) byBar.set(hh.bar_id, []);
     byBar.get(hh.bar_id).push(hh);
   }
-  return bars.results.map(b => ({ ...b, hh: byBar.get(b.id) || [], hours: parseHours(b.hours) }));
+  const today = todayChicago();
+  return bars.results.map(b => listing(b, byBar.get(b.id) || [], today));
 }
 
 export async function barBySlug(db, slug) {
@@ -84,7 +96,7 @@ export async function barBySlug(db, slug) {
   if (!bar) return null;
   const hh = await db.prepare('SELECT * FROM happy_hours WHERE bar_id = ? ORDER BY start_min')
     .bind(bar.id).all();
-  return { ...bar, hh: hh.results, hours: parseHours(bar.hours) };
+  return listing(bar, hh.results);
 }
 
 /** [{slug, name, city, count}] for hoods that actually have bars. */

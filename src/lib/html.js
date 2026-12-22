@@ -57,7 +57,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=13">
+<link rel="stylesheet" href="/style.css?v=14">
 ${jsonldTags(jsonld)}
 </head>
 <body>
@@ -87,7 +87,7 @@ ${body}
   Your location never leaves your phone.</p>
 </footer>
 </div>
-${includeAppJs ? '<script src="/app.js?v=12" defer></script>' : ''}
+${includeAppJs ? '<script src="/app.js?v=13" defer></script>' : ''}
 <!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
 <script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
 </body>
@@ -126,11 +126,21 @@ export function fmtDate(iso) {
   return (y && m && d) ? `${MONTHS[m - 1]} ${d} ${y}` : String(iso);
 }
 
-/** ◆ Verified / unverified outline chip (verified date rides along as a tooltip). */
-export function trustChip(bar) {
-  if (!bar.verified) return '<span class="chip unverified">unverified</span>';
-  const t = bar.last_verified ? ` title="Verified ${esc(fmtDate(bar.last_verified))}"` : '';
-  return `<span class="chip verified"${t}>Verified HH</span>`;
+export const checkLabel = {
+  current: 'Verified HH', recheck: 'Needs recheck', unknown: 'Deal unverified',
+};
+
+export function trustChip({ check }) {
+  const cls = check.state === 'current' ? 'verified' : check.state;
+  return `<span class="chip ${cls}">${checkLabel[check.state]}</span>`;
+}
+
+export function checkDetails({ check }) {
+  const parts = [];
+  if (check.date) parts.push(`Deal checked <time datetime="${check.date}">${fmtDate(check.date)}</time>`);
+  const link = check.source || check.menu;
+  if (link) parts.push(`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${check.source ? 'Deal source' : 'Venue menu'} ↗</a>`);
+  return parts.length ? `<p class="deal-check">${parts.join(' · ')}</p>` : '';
 }
 
 /** Heart/favorite toggle (client-persisted). */
@@ -174,12 +184,12 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true } 
   const openNow = hasHours && bar.hours.some(h => isActive(h, now));
   const hoursRow = hasHours
     ? `<div class="kv"><span class="k">Hours</span><span class="v"><span class="${openNow ? 'is-open' : 'is-closed'}">${openNow ? 'Open' : 'Closed'}</span></span></div>`
-    : '';
+    : '<div class="kv"><span class="k">Hours</span><span class="v">Unknown</span></div>';
   const deal = (bar.hh.find(h => h.deals) || {}).deals;
   const loc = showHood
     ? `${esc(hoodName(bar.neighborhood))} · ${esc(bar.city === 'st-paul' ? 'St Paul' : 'Minneapolis')}`
     : esc(bar.city === 'st-paul' ? 'St Paul' : 'Minneapolis');
-  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-hh="${hhData}" data-hours="${hoursData}">
+  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}" data-check="${bar.check.state}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-hh="${hhData}" data-hours="${hoursData}">
   <div class="top"><h3>${title}</h3><div class="top-right">${dist ? '<span class="dist" data-dist hidden></span>' : ''}${favBtn(bar)}</div></div>
   <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
   ${priceMarks(bar.price)}
@@ -187,6 +197,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true } 
   <div class="kv"><span class="k">Happy Hr</span><span class="v">${hhPills}</span></div>
   ${hoursRow}
   ${deal ? `<p class="deal">${esc(deal)}</p>` : ''}
+  ${checkDetails(bar)}
   <div class="card-foot"><span class="${st.cls}" data-status>${st.text}</span></div>
 </article>`;
 }

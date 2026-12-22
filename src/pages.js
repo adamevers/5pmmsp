@@ -1,5 +1,6 @@
+import { webUrl } from './lib/verification.js';
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
-import { layout, barCard, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate } from './lib/html.js';
+import { layout, barCard, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, checkDetails, checkLabel } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, CITIES, HOODS } from './lib/data.js';
 import { nowInChicago, isActive, nextStart, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
@@ -224,14 +225,14 @@ export async function dayPage({ env, params }) {
 
   const bars = matched.map(x => x.b);
   const earliest = Math.min(...matched.flatMap(x => x.ws.map(w => w.start_min)));
-  const verified = bars.filter(b => b.verified).length;
+  const verified = bars.filter(b => b.check?.state === 'current').length;
   const heading = `${day.name} happy hours`;
   return listingPage({
     title: `${day.name} happy hours in Minneapolis and St Paul — 5PM MSP`,
     desc: `${bars.length} Twin Cities bars with a ${day.name} happy hour, earliest first. Real windows, real deals, ${verified} verified.`,
     path: `/${day.slug}`,
     heading,
-    intro: `${bars.length} bars across Minneapolis and St Paul run a happy hour on ${day.name}, listed earliest first. The first one starts at ${fmtTime(earliest)}, and ${verified} of these listings are verified against the bar's own site.`,
+    intro: `${bars.length} bars across Minneapolis and St Paul run a happy hour on ${day.name}, listed earliest first. The first one starts at ${fmtTime(earliest)}, and ${verified} of these listings ${verified === 1 ? 'is' : 'are'} verified against the bar's own site.`,
     bars,
     now,
   });
@@ -391,17 +392,16 @@ export async function barPage({ env, params, url, ctx }) {
     if (ctx?.waitUntil) ctx.waitUntil(log);
   }
 
-  // ── Happy Hr row: a pill per window (+ ⓘ last-verified), deals shown below ──
-  const lv = esc(fmtDate(bar.last_verified));
-  const infoBtn = bar.verified && bar.last_verified
-    ? `<button class="info" data-info="Last verified ${lv}" aria-label="Last verified ${lv}" title="Last verified ${lv}">${icon('info')}</button>`
-    : '';
+  const checkText = [
+    checkLabel[bar.check.state],
+    bar.check.date && `checked ${fmtDate(bar.check.date)}`,
+  ].filter(Boolean).join(' · ');
   const hhItems = bar.hh.length
-    ? bar.hh.map(h => `<span class="hh-pill${isActive(h, now) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('')
+    ? bar.hh.map(h => `<span class="hh-pill${!bar.closed && isActive(h, now) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('')
     : '<span class="hh-none">Not on file yet — report it below.</span>';
 
   // ── Hours row (venue open/closed): only when regular hours are on file ──
-  const hasHours = bar.hours && bar.hours.length;
+  const hasHours = !bar.closed && bar.hours && bar.hours.length;
   const openNow = hasHours && bar.hours.some(h => isActive(h, now));
   const hoursSection = hasHours ? `
   <div class="hrow hrow--div">
@@ -412,7 +412,8 @@ export async function barPage({ env, params, url, ctx }) {
     </button>
   </div>
   <div class="reg-hours" id="reg-hours" hidden>${bar.hours.map(h =>
-    `<div class="hh-srow"><span class="hh-days">${fmtDows(h.dow_mask)}</span><span class="hh-time">${fmtWindow(h)}</span></div>`).join('')}</div>` : '';
+    `<div class="hh-srow"><span class="hh-days">${fmtDows(h.dow_mask)}</span><span class="hh-time">${fmtWindow(h)}</span></div>`).join('')}</div>` : bar.closed ? '' :
+    '<div class="hrow hrow--div"><span class="hrow-k">Hours</span><div class="hrow-v hrow-plain">Unknown</div></div>';
 
   const foodRow = bar.food ? `<div class="hrow hrow--div"><span class="hrow-k">Food</span><div class="hrow-v hrow-plain">${esc(bar.food)}</div></div>` : '';
   const seatingRow = bar.seating ? `<div class="hrow hrow--div"><span class="hrow-k">Seating</span><div class="hrow-v hrow-plain">${esc(bar.seating)}</div></div>` : '';
@@ -420,7 +421,7 @@ export async function barPage({ env, params, url, ctx }) {
   const hoursPanel = `<div class="hours-panel">
   <div class="hrow">
     <span class="hrow-k">Happy Hr</span>
-    <div class="hrow-v">${hhItems}${infoBtn}</div>
+    <div class="hrow-v">${hhItems}</div>
   </div>${hoursSection}${foodRow}${seatingRow}
 </div>`;
 
@@ -448,6 +449,8 @@ export async function barPage({ env, params, url, ctx }) {
     + `?utm_source=share&utm_medium=text&utm_campaign=bar_share&s=${shareId}`;
   const shareText = [
     `Happy hour at ${bar.name} (${hoodName(bar.neighborhood)})`,
+    bar.closed ? 'Permanently closed' : checkText,
+    !bar.closed && (bar.check.source || bar.check.menu),
     ...bar.hh.map(h => `${fmtDows(h.dow_mask)}: ${fmtWindow(h)}`),
     dealLine && `“${emojify(dealLine)}”`,
     fullAddr,
@@ -462,6 +465,7 @@ export async function barPage({ env, params, url, ctx }) {
     : '';
   const metaDesc = [
     `${bar.name} happy hour in ${hoodName(bar.neighborhood)}, ${cityName(bar.city)}.`,
+    bar.closed ? 'Permanently closed.' : checkText + '.',
     windowSummary && `${windowSummary}.`,
     dealLine,
   ].filter(Boolean).join(' ').slice(0, 200);
@@ -481,10 +485,11 @@ ${bar.closed ? `<div class="closed-note"><b>Permanently closed.</b> ${esc(bar.cl
 <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
 ${priceMarks(bar.price)}
 <p class="loc">${esc(hoodName(bar.neighborhood))} · ${esc(cityName(bar.city))}</p>
+${checkDetails(bar)}
 ${hoursPanel}
 ${dealQuotes}
 <div class="bar-links">
-  ${bar.website ? `<a href="${esc(withUtm(bar.website))}" target="_blank" rel="noopener noreferrer" aria-label="Website">${icon('globe')}<span class="blbl">Website</span></a>` : ''}
+  ${webUrl(bar.website) ? `<a href="${esc(withUtm(bar.website))}" target="_blank" rel="noopener noreferrer" aria-label="Website">${icon('globe')}<span class="blbl">Website</span></a>` : ''}
   ${bar.phone ? `<a href="tel:${esc(bar.phone)}" aria-label="Call ${esc(bar.name)}">${icon('phone')}<span class="blbl">Call</span></a>` : ''}
   <a class="dir" data-lat="${bar.lat}" data-lng="${bar.lng}" data-q="${dirQ}" href="https://www.google.com/maps/search/?api=1&query=${dirQ}" target="_blank" rel="noopener noreferrer" aria-label="Directions">${icon('pin')}<span class="blbl">Directions</span></a>
   <button type="button" data-open-share aria-label="Share">${icon('share')}<span class="blbl">Share</span></button>
