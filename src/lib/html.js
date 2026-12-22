@@ -1,5 +1,5 @@
 // SSR building blocks: escape, page layout, bar card.
-import { isActive, minutesLeft, nextStart, fmtWindow, fmtDows } from './time.js';
+import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
 import { hoodName, CITIES, categoryName, priceLabel } from './data.js';
 
 export const esc = s => String(s ?? '')
@@ -87,29 +87,33 @@ ${body}
   Your location never leaves your phone.</p>
 </footer>
 </div>
-${includeAppJs ? '<script src="/app.js?v=12" defer></script>' : ''}
+${includeAppJs ? '<script type="module" src="/app.js?v=13"></script>' : ''}
 <!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
 <script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
 </body>
 </html>`;
 }
 
-/** Human "ends in 1h 18m" / "in 40m" from a minute count. */
-export function fmtLeft(m) {
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+export { fmtLeft } from './time.js';
+
+export function statusText(bar, now) {
+  const { cls, text } = windowStatus(effectiveWindows(bar), now);
+  return { cls, text };
 }
 
-/** Server-rendered status text for a card (client re-derives it live). */
-export function statusText(bar, now) {
-  const active = bar.hh.find(h => isActive(h, now));
-  if (active) return { cls: 'now', text: `ends in ${fmtLeft(minutesLeft(active, now))}` };
-  const nxt = nextStart(bar.hh, now);
-  if (!nxt) return { cls: 'next', text: '' };
-  const m = nxt.inMinutes;
-  const text = m < 1440
-    ? `next: in ${fmtLeft(m)}`
-    : `next: ${fmtDows(nxt.hh.dow_mask).split(',')[0].split('–')[0]} ${fmtWindow(nxt.hh)}`;
-  return { cls: 'next', text };
+export function schedule(bar, now) {
+  const windows = effectiveWindows(bar);
+  const hours = openingHours(bar);
+  const shown = windows.length ? windows : bar.hh;
+  const warning = bar.closed ? 'Permanently closed' : !hours.length ? 'Hours unknown'
+    : !windows.length && bar.hh.length ? 'Check happy hour times' : '';
+  const attrs = `data-hh="${esc(JSON.stringify(windows))}" data-hours="${esc(JSON.stringify(hours))}"`;
+  const pills = shown.map(h =>
+    `<span class="hh-pill${windows.length && isActive(h, now) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('');
+  const open = hours.some(h => isActive(h, now));
+  const label = hours.length
+    ? `<span data-open class="${open ? 'is-open' : 'is-closed'}">${open ? 'Open' : 'Closed'}</span>` : '';
+  return { windows, shown, attrs, pills, warning, label };
 }
 
 /**
@@ -159,34 +163,26 @@ export const barFlags = bar => [
 ].join('');
 
 export function barCard(bar, now, { showHood = true, dist = true, link = true } = {}) {
-  const active = bar.hh.some(h => isActive(h, now));
-  const st = statusText(bar, now);
+  const { windows, shown, attrs, pills, warning, label } = schedule(bar, now);
+  const st = windowStatus(windows, now);
+  const active = st.cls === 'now';
   const title = link
     ? `<a class="card-link" href="/bar/${esc(bar.slug)}">${esc(bar.name)}</a>`
     : esc(bar.name);
-  // Compact window data so the client can re-derive active/next + countdown live.
-  const hhData = esc(JSON.stringify(bar.hh.map(h => ({ d: h.dow_mask, s: h.start_min, e: h.end_min }))));
-  const hoursData = esc(JSON.stringify((bar.hours || []).map(h => ({ d: h.dow_mask, s: h.start_min, e: h.end_min }))));
-  const hhPills = bar.hh.length
-    ? bar.hh.map(h => `<span class="hh-pill${isActive(h, now) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('')
-    : '<span class="hh-none">not on file</span>';
-  const hasHours = bar.hours && bar.hours.length;
-  const openNow = hasHours && bar.hours.some(h => isActive(h, now));
-  const hoursRow = hasHours
-    ? `<div class="kv"><span class="k">Hours</span><span class="v"><span class="${openNow ? 'is-open' : 'is-closed'}">${openNow ? 'Open' : 'Closed'}</span></span></div>`
-    : '';
-  const deal = (bar.hh.find(h => h.deals) || {}).deals;
+  const hhPills = pills || '<span class="hh-none">not on file</span>';
+  const hoursRow = `<div class="kv"><span class="k">Hours</span><span class="v">${label} ${warning}</span></div>`;
+  const deal = windows.length ? st.deal : shown[0]?.deals;
   const loc = showHood
     ? `${esc(hoodName(bar.neighborhood))} · ${esc(bar.city === 'st-paul' ? 'St Paul' : 'Minneapolis')}`
     : esc(bar.city === 'st-paul' ? 'St Paul' : 'Minneapolis');
-  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-hh="${hhData}" data-hours="${hoursData}">
+  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" ${attrs}>
   <div class="top"><h3>${title}</h3><div class="top-right">${dist ? '<span class="dist" data-dist hidden></span>' : ''}${favBtn(bar)}</div></div>
   <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
   ${priceMarks(bar.price)}
   <p class="loc">${loc}</p>
   <div class="kv"><span class="k">Happy Hr</span><span class="v">${hhPills}</span></div>
   ${hoursRow}
-  ${deal ? `<p class="deal">${esc(deal)}</p>` : ''}
+  <p class="deal" data-deal${deal ? '' : ' hidden'}>${esc(deal)}</p>
   <div class="card-foot"><span class="${st.cls}" data-status>${st.text}</span></div>
 </article>`;
 }

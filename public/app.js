@@ -1,42 +1,10 @@
 // Client enhancements: live clock + countdowns, near-me sort, filters,
 // favorites (localStorage), share + report modals, info tooltip, platform-aware
 // directions. Privacy: geolocation + distance math stay on this device.
+import { nowInChicago as chicagoNow, isActive, nextStart, rankBars, windowStatus, fmtWindow } from './time.js';
+
 (() => {
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  // ---------- Chicago "now" (mirrors src/lib/time.js) ----------
-  const chiFmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Chicago', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false,
-  });
-  function chicagoNow() {
-    const p = Object.fromEntries(chiFmt.formatToParts(new Date()).map(x => [x.type, x.value]));
-    const hour = Number(p.hour) % 24;
-    return { dow: DOW.indexOf(p.weekday), minutes: hour * 60 + Number(p.minute) };
-  }
-  const crosses = h => h.e <= h.s, has = (m, d) => (m & (1 << d)) !== 0, prevDow = d => (d + 6) % 7;
-  const isActive = (h, n) => crosses(h)
-    ? (has(h.d, n.dow) && n.minutes >= h.s) || (has(h.d, prevDow(n.dow)) && n.minutes < h.e)
-    : has(h.d, n.dow) && n.minutes >= h.s && n.minutes < h.e;
-  const minutesLeft = (h, n) => !crosses(h) ? h.e - n.minutes
-    : (n.minutes >= h.s ? (1440 - n.minutes) + h.e : h.e - n.minutes);
-  function nextStart(hh, n) {
-    let best = null;
-    for (const h of hh) for (let a = 0; a < 7; a++) {
-      const d = (n.dow + a) % 7;
-      if (!has(h.d, d)) continue;
-      const inM = a * 1440 + h.s - n.minutes;
-      if (inM <= 0) continue;
-      if (!best || inM < best.inMinutes) best = { h, inMinutes: inM };
-      break;
-    }
-    return best;
-  }
-  const fmtLeft = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
-  const fmtTime = min => {
-    const h24 = Math.floor(min / 60) % 24, m = min % 60, h = h24 % 12 || 12, ap = h24 < 12 ? 'AM' : 'PM';
-    return m ? `${h}:${String(m).padStart(2, '0')} ${ap}` : `${h} ${ap}`;
-  };
-  const fmtWindow = h => `${fmtTime(h.s)}–${fmtTime(h.e)}`;
 
   // ---------- live clock + status ----------
   function updateClock(now) {
@@ -44,36 +12,39 @@
     const label = `${DOW[now.dow]} ${h}:${String(now.minutes % 60).padStart(2, '0')} ${now.minutes < 720 ? 'AM' : 'PM'}`;
     document.querySelectorAll('[data-clock]').forEach(el => { el.textContent = label; });
   }
-  function updateStatuses(now) {
-    document.querySelectorAll('[data-hh]').forEach(card => {
-      let hh; try { hh = JSON.parse(card.dataset.hh); } catch { return; }
-      const el = card.querySelector('[data-status]');
-      if (!el) return;
-      const active = hh.find(h => isActive(h, now));
-      if (active) {
-        card.classList.add('active'); el.className = 'now';
-        el.textContent = `ends in ${fmtLeft(minutesLeft(active, now))}`;
-      } else {
-        card.classList.remove('active'); el.className = 'next';
-        const nx = nextStart(hh, now);
-        el.textContent = !nx ? ''
-          : nx.inMinutes < 1440 ? `next: in ${fmtLeft(nx.inMinutes)}`
-          : `next: ${DOW[(now.dow + Math.floor(nx.inMinutes / 1440)) % 7]} ${fmtWindow(nx.h)}`;
-      }
-    });
+  const schedules = new Map();
+  for (const card of document.querySelectorAll('[data-hh]')) {
+    schedules.set(card, { hh: JSON.parse(card.dataset.hh), hours: JSON.parse(card.dataset.hours) });
   }
-  var filtersReady = false;   // var: hoisted, so the first tick() can't hit a TDZ
-  let lastMin = -1;
-  const tick = () => {
-    const now = chicagoNow();
+
+  function updateStatuses(now, selected) {
     updateClock(now);
-    if (now.minutes !== lastMin) {
-      updateStatuses(now);
-      lastMin = now.minutes;
-      if (filtersReady) applyFilters();   // keep "open now" counts honest as windows flip
+    for (const [card, { hh, hours }] of schedules) {
+      const open = card.querySelector('[data-open]');
+      if (open) {
+        const live = hours.some(h => isActive(h, now));
+        open.textContent = live ? 'Open' : 'Closed';
+        open.className = live ? 'is-open' : 'is-closed';
+      }
+      const match = selected && hh.find(h => isActive(h, selected));
+      card.querySelectorAll('.hh-pill').forEach((pill, i) =>
+        pill.classList.toggle('on', !!hh[i] && isActive(hh[i], selected || now)));
+      const el = card.querySelector('[data-status]');
+      if (!el) continue;
+      const st = windowStatus(hh, now);
+      card.classList.toggle('active', !selected && st.cls === 'now');
+      el.className = match ? 'next' : st.cls;
+      if (match) {
+        const startDay = selected.minutes < match.start_min ? (selected.dow + 6) % 7 : selected.dow;
+        el.textContent = `${DOW[startDay]} · ${fmtWindow(match)}`;
+      } else el.textContent = st.text;
+      const deal = card.querySelector('[data-deal]');
+      if (deal && hh.length) {
+        deal.textContent = (match ? match.deals : st.deal) || '';
+        deal.hidden = !deal.textContent;
+      }
     }
-  };
-  tick(); setInterval(tick, 1000);
+  }
 
   // ---------- favorites (localStorage) ----------
   const FAV_KEY = '5pm:favs';
@@ -139,6 +110,7 @@
             container.appendChild(c);
           });
         btn.innerHTML = '<span class="nm-ico">◉</span><span>sorted by distance</span>'; // static markup
+        container.removeAttribute('data-ranked');
         btn.disabled = true;
       }, () => {
         btn.textContent = '◉ location unavailable'; btn.disabled = true;
@@ -153,40 +125,52 @@
   let meta = {};                 // slug -> bar (from /api/bars.json)
   let status = 'all';            // all | open | hh | time
   const hhSel = { day: chicagoNow().dow, time: 1020 };
-  // Any window (from a card's data-hh / data-hours JSON) active at `at` (default: now)?
-  const windowsActive = (json, at) => {
-    let w; try { w = JSON.parse(json || '[]'); } catch { return false; }
-    const n = at || chicagoNow();
-    return w.some(h => isActive(h, n));
-  };
-  const matchesStatus = c =>
-    status === 'open' ? windowsActive(c.dataset.hours)
-    : status === 'hh' ? windowsActive(c.dataset.hh)
-    : status === 'time' ? windowsActive(c.dataset.hh, { dow: hhSel.day, minutes: hhSel.time })
-    : true;
   function updateCount(n) {
     const el = document.querySelector('[data-count]');
     if (!el) return;
     el.textContent = `${n} bar${n === 1 ? '' : 's'}`;
   }
-  function applyFilters() {
+  function applyFilters(now = chicagoNow()) {
+    const selected = status === 'time' ? { dow: hhSel.day, minutes: hhSel.time } : null;
+    updateStatuses(now, selected);
     if (!container) return;
     const active = filters ? [...filters.querySelectorAll('[aria-pressed="true"]')] : [];
     const groups = {};
     for (const b of active) (groups[b.dataset.f] ||= []).push(b.dataset.v);
-    let shown = 0;
+    let shown = 0, upcoming = null;
     cards().forEach(c => {
       const m = meta[c.dataset.slug];
-      let show = matchesStatus(c);
-      if (show) for (const [f, vals] of Object.entries(groups)) {
+      let show = true;
+      for (const [f, vals] of Object.entries(groups)) {
         if (f === 'saved') { if (!favs.has(c.dataset.slug)) show = false; }
         else if (vals[0] === undefined) { if (!m || !m[f]) show = false; }      // boolean flag
         else if (!m || !vals.includes(String(m[f]))) show = false;              // value match
+      }
+      const { hh, hours } = schedules.get(c);
+      if (show && status !== 'all') {
+        const windows = status === 'open' ? hours : hh;
+        show = windows.some(h => isActive(h, selected || now));
+        if (!show && status === 'hh') {
+          const next = nextStart(hh, now);
+          if (next && (!upcoming || next.inMinutes < upcoming.inMinutes)) upcoming = { ...next, card: c };
+        }
       }
       c.hidden = !show;
       if (show) shown++;
     });
     updateCount(shown);
+    const hint = document.querySelector('[data-upcoming]');
+    if (!hint) return;
+    hint.hidden = shown > 0 || status !== 'hh';
+    if (hint.hidden) return;
+    hint.textContent = 'No confirmed happy hours now. ';
+    if (upcoming) {
+      const { card, dow, hh } = upcoming;
+      const link = document.createElement('a');
+      link.href = card.querySelector('.card-link').href;
+      link.textContent = `Next up: ${card.querySelector('h3').textContent} · ${DOW[dow]} ${fmtWindow(hh)}`;
+      hint.append(link);
+    } else hint.append('Try All hours or clear filters.');
   }
   function setStatus(st) {
     status = st;
@@ -236,10 +220,34 @@
       applyFilters();
     });
     fetch('/api/bars.json').then(r => r.json())
-      .then(({ bars }) => { meta = Object.fromEntries(bars.map(b => [b.slug, b])); })
+      .then(({ bars }) => { meta = Object.fromEntries(bars.map(b => [b.slug, b])); applyFilters(); })
       .catch(() => {});
   }
-  filtersReady = true;
+  let lastMinute, lastDay = hhSel.day;
+  function tick() {
+    const minute = Math.floor(Date.now() / 60000);
+    if (minute === lastMinute) return;
+    lastMinute = minute;
+    const now = chicagoNow();
+    if (status !== 'time' && lastDay !== now.dow) {
+      hhSel.day = now.dow;
+      const day = document.querySelector('[data-hh-day]');
+      if (day) day.value = String(now.dow);
+    }
+    lastDay = now.dow;
+    if (container?.hasAttribute('data-ranked')) {
+      const current = cards();
+      const ranked = rankBars(current.map(card => ({
+        card, name: card.querySelector('h3').textContent, windows: schedules.get(card).hh,
+      })), now);
+      ranked.forEach(({ card }, i) => {
+        if (container.children[i] !== card) container.insertBefore(card, container.children[i]);
+      });
+    }
+    applyFilters(now);
+  }
+  tick();
+  setInterval(tick, 1000);
 
   // ---------- info tooltip (last-verified ⓘ) — floats above everything ----------
   document.addEventListener('click', e => {
@@ -286,6 +294,7 @@
   // Clean up overlay if user returns via back button (bfcache restore)
   window.addEventListener('pageshow', e => {
     if (e.persisted) {
+      tick();
       document.querySelector('.roll-overlay')?.remove();
       document.querySelector('.confetti')?.remove();
     }
@@ -293,7 +302,8 @@
   const roulette = document.querySelector('[data-roulette]');
   if (roulette) roulette.addEventListener('click', () => {
     if (document.querySelector('.roll-overlay')) return;
-    const pool = cards().filter(c => !c.hidden && windowsActive(c.dataset.hh));
+    const now = chicagoNow();
+    const pool = cards().filter(c => !c.hidden && schedules.get(c).hh.some(h => isActive(h, now)));
     const any = cards().filter(c => !c.hidden);
     const from = pool.length ? pool : any;
     if (!from.length) return;

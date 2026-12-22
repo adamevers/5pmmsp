@@ -2,6 +2,7 @@
 // Auth: ADMIN_TOKEN + signed cookie (src/lib/auth.js). Every response: no-store,
 // noindex. Every mutation: admin_log before/after. D1 is the source of truth;
 // scripts/export.js snapshots it back to seed/bars.json.
+import { TO_CLOSE } from './lib/time.js';
 import { esc } from './lib/html.js';
 import { CITIES, HOODS, CATEGORIES, hoodName, barBySlug } from './lib/data.js';
 import { isAdmin, tokenOk, sessionCookie, clearCookie, sameOrigin } from './lib/auth.js';
@@ -232,8 +233,8 @@ function windowRows(prefix, windows, withDeals) {
 <div class="days">${DAYS.map((d, b) =>
     `<label><input type="checkbox" name="${prefix}${i}d${b}"${w && (w.dow_mask >> b) & 1 ? ' checked' : ''}>${d}</label>`).join('')}</div>
 <div class="times"><input type="time" name="${prefix}${i}s" value="${w ? timeFromMinutes(w.start_min) : ''}">
-<span>to</span><input type="time" name="${prefix}${i}e" value="${w ? timeFromMinutes(w.end_min) : ''}"></div>
-${withDeals ? `<input class="deals" name="${prefix}${i}deals" placeholder="deals, e.g. $5 taps" value="${w ? esc(w.deals) : ''}">` : ''}
+<span>to</span><input type="time" name="${prefix}${i}e" value="${w && w.end_min !== TO_CLOSE ? timeFromMinutes(w.end_min) : ''}"></div>
+${withDeals ? `<label><input type="checkbox" name="${prefix}${i}close"${w?.end_min === TO_CLOSE ? ' checked' : ''}> To close</label><input class="deals" name="${prefix}${i}deals" placeholder="deals, e.g. $5 taps" value="${w ? esc(w.deals) : ''}">` : ''}
 </fieldset>`).join('');
 }
 
