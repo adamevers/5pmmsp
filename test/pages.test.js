@@ -269,3 +269,9 @@ test('layout accepts an array of JSON-LD nodes', () => {
   });
   assert.equal(out.match(/application\/ld\+json/g).length, 2, 'nulls should be dropped');
 });
+
+test('layout loads our own analytics, not Simple Analytics', () => {
+  const html = layout({ title: 't', desc: 'd', body: '' });
+  assert.match(html, /src="https:\/\/a\.adamevers\.dev\/a\.js" data-site="5pmmsp\.com"/);
+  assert.doesNotMatch(html, /simpleanalytics/);
+});

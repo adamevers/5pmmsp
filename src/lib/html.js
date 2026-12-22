@@ -88,8 +88,8 @@ ${body}
 </footer>
 </div>
 ${includeAppJs ? '<script src="/app.js?v=12" defer></script>' : ''}
-<!-- 100% privacy-first analytics -->
-<script async src="https://scripts.simpleanalyticscdn.com/latest.js"></script>
+<!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
+<script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
 </body>
 </html>`;
 }

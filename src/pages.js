@@ -349,10 +349,12 @@ we'd rather show a slightly soft count than build a system that recognises
 people.</p>
 
 <h3>Analytics without surveillance</h3>
-<p>We use <a href="https://www.simpleanalytics.com" rel="noopener">Simple
-Analytics</a>, which counts visits without cookies, fingerprinting, or personal
-data. We can see "some people looked at Nordeast bars on a Tuesday," never
-"this specific person did."</p>
+<p>We count visits with our own small counter, run on Cloudflare. It sets no
+cookies and stores no IP address. To tell one visit from two, it mixes your IP
+and browser type with a secret that changes every day and keeps only the
+resulting fingerprint, so today's visitor can't be matched to yesterday's.
+Raw counts are deleted after 13 months. We can see "some people looked at
+Nordeast bars on a Tuesday," never "this specific person did."</p>
 
 <h3>What we do keep</h3>
 <p>If you submit a bar, report a wrong deal, or join the newsletter, we keep
