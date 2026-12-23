@@ -1,16 +1,20 @@
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
-import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate } from './lib/html.js';
+import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
 import { hoodIntro, statLine } from './lib/hoods.js';
+import {
+  parseFilters, filtersQuery, hasFacets, isDefault, momentOf, planLabel, describe, nextUp, emptyText,
+  VIEWS, VIEW_LABELS, DAY_KEYS, DAY_NAMES, TIME_CHOICES, timeParam, CATEGORIES,
+} from './lib/filters.js';
 
 const html = body => new Response(body, {
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
 });
 
-const hoodChips = hoods => `<div class="hoods">${hoods.map(h =>
-  `<a class="hood" href="/${esc(h.slug)}">${esc(h.name)} <small>${h.count}</small></a>`).join('')}</div>`;
+const hoodChips = (hoods, qs = '') => `<div class="hoods">${hoods.map(h =>
+  `<a class="hood" ${keepAttrs('/' + h.slug, qs)}>${esc(h.name)} <small>${h.count}</small></a>`).join('')}</div>`;
 
 const clock = now => {
   const h = Math.floor(now.minutes / 60) % 12 || 12;
@@ -18,46 +22,63 @@ const clock = now => {
   return `${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][now.dow]} ${h}:${m} ${now.minutes < 720 ? 'AM' : 'PM'}`;
 };
 
-// Status rail (single-select: when?) + HH-time picker + pill shelf (multi: what kind?)
-const TIME_OPTS = [660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200, 1260, 1320, 1380, 0, 60]
-  .map(m => {
-    const h24 = Math.floor(m / 60) % 24, h = h24 % 12 || 12, ap = h24 < 12 ? 'AM' : 'PM';
-    return `<option value="${m}"${m === 1020 ? ' selected' : ''}>${h}:00 ${ap}</option>`;
+// Filter controls. Everything is a plain link or GET form, so it works with
+// JS off; app.js upgrades it in place and keeps the same URL state.
+const timeLabel = m => { const h = Math.floor(m / 60), ap = h < 12 ? 'AM' : 'PM';
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${ap}`; };
+const TIME_OPTS = (sel) => TIME_CHOICES.map(m =>
+  `<option value="${timeParam(m)}"${m === sel ? ' selected' : ''}>${timeLabel(m)}</option>`).join('');
+const DAY_OPTS = sel => DAY_NAMES.map((d, i) =>
+  `<option value="${DAY_KEYS[i]}"${i === sel ? ' selected' : ''}>${d}</option>`).join('');
+const FACETS = [
+  ['price', [['1', '$'], ['2', '$$'], ['3', '$$$'], ['4', '$$$$']]],
+  ['cat', [['cocktail-bar', 'Cocktail'], ['bar-restaurant', 'Bar &amp; Rest.'], ['dive-bar', 'Dive'], ['lounge', 'Lounge']]],
+  ['flag', [['patio', '☀ Patio'], ['rooftop', 'Rooftop'], ['verified', '◆ Verified']]],
+];
+
+function filterControls(s, path, now) {
+  const rail = VIEWS.map(v => {
+    const href = path + filtersQuery({ ...s, view: v });
+    return `<a href="${esc(href)}" data-st="${v}"${s.view === v ? ' aria-current="true"' : ''}>${VIEW_LABELS[v]}</a>`;
   }).join('');
-const DAY_OPTS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-  .map((d, i) => `<option value="${i}">${d}</option>`).join('');
-const FILTERS = `<div class="status-rail" data-status-rail>
-  <button aria-pressed="true" data-st="all">All hours</button>
-  <button aria-pressed="false" data-st="open">Open now</button>
-  <button aria-pressed="false" data-st="hh">HH now</button>
-  <button aria-pressed="false" data-st="time" aria-expanded="false">HH time <span class="st-arrow">▾</span></button>
-</div>
-<div class="timerow" data-timerow hidden>
-  <label for="hh-day">Day:</label><select id="hh-day" data-hh-day>${DAY_OPTS}</select>
-  <label for="hh-time">Time:</label><select id="hh-time" data-hh-time>${TIME_OPTS}</select>
-</div>
-<button class="filters-btn" data-filters-toggle aria-expanded="false">Filters <span class="fb-arrow">▾</span></button>
-<div class="filters" data-filters hidden>
-  <span class="fgroup">
-    <button aria-pressed="false" data-f="price" data-v="1">$</button>
-    <button aria-pressed="false" data-f="price" data-v="2">$$</button>
-    <button aria-pressed="false" data-f="price" data-v="3">$$$</button>
-    <button aria-pressed="false" data-f="price" data-v="4">$$$$</button>
-  </span>
-  <span class="fgroup">
-    <button aria-pressed="false" data-f="category" data-v="cocktail-bar">Cocktail</button>
-    <button aria-pressed="false" data-f="category" data-v="bar-restaurant">Bar &amp; Rest.</button>
-    <button aria-pressed="false" data-f="category" data-v="dive-bar">Dive</button>
-    <button aria-pressed="false" data-f="category" data-v="lounge">Lounge</button>
-  </span>
-  <span class="fgroup">
-    <button aria-pressed="false" data-f="patio">☀ Patio</button>
-    <button aria-pressed="false" data-f="rooftop">Rooftop</button>
-    <button aria-pressed="false" data-f="verified">◆ Verified</button>
-    <button aria-pressed="false" data-f="saved">♥ Saved</button>
-  </span>
-</div>
-<p class="hint" data-upcoming aria-live="polite" hidden></p>`;
+  const check = (name, value, label, on, extra = '') =>
+    `<label class="fchip"><input type="checkbox" name="${name}" value="${value}"${on ? ' checked' : ''}${extra}><span>${label}</span></label>`;
+  const groups = FACETS.map(([key, opts]) => `<span class="fgroup">${opts.map(([v, label]) =>
+    key === 'flag' ? check(v, '1', label, s[v])
+      : check(key, v, label, key === 'price' ? s.price.includes(+v) : s.cat.includes(v))).join('')}</span>`).join('');
+  return `<nav class="status-rail" data-status-rail aria-label="Which happy hours to show">${rail}</nav>
+<form class="filterform" method="get" action="${esc(path)}" data-filterform>
+  <input type="hidden" name="view" value="${s.view}">
+  <div class="timerow" data-timerow${s.view === 'plan' ? '' : ' hidden'}>
+    <label for="hh-day">Day</label><select id="hh-day" name="day" data-hh-day>${DAY_OPTS(s.day)}</select>
+    <label for="hh-time">Time</label><select id="hh-time" name="time" data-hh-time>${TIME_OPTS(s.time)}</select>
+    <span class="tz">Chicago time</span>
+  </div>
+  <div class="frow">
+    ${check('saved', '1', '♥ Saved', s.saved, ' data-f-saved')}
+    <details class="filters-wrap" data-filters${hasFacets({ ...s, saved: false }) ? ' open' : ''}>
+      <summary class="filters-btn">Filters</summary>
+      <div class="filters">${groups}</div>
+    </details>
+    <button type="submit" class="apply" data-apply>Apply</button>
+    <a class="reset" href="${esc(path)}" data-reset${isDefault(s) ? ' hidden' : ''}>Clear all</a>
+  </div>
+</form>
+<p class="hint" data-invalid${s.invalid.length ? '' : ' hidden'}>Some options in that link weren't recognised, so they were ignored.</p>
+<noscript><p class="hint">Saved bars live on this device and need JavaScript to filter.</p></noscript>`;
+}
+
+/** Controls + the empty-results block, given the bars that survived the filter. */
+function filterBlock(s, path, now, bars) {
+  const visible = bars.filter(b => barMatches(b, s, now));
+  const up = visible.length ? null : nextUp(bars.map(b => ({ b, name: b.name, windows: schedule(b, now).windows })), momentOf(s, now));
+  const empty = `<div class="empty" data-empty${visible.length ? ' hidden' : ''}><p data-empty-text>${esc(emptyText(s))}</p>
+  <p data-upcoming aria-live="polite">${up ? `Next up: <a ${keepAttrs('/bar/' + up.item.b.slug, filtersQuery(s))}>${esc(up.item.b.name)}</a> · ${DAY_NAMES[up.dow].slice(0, 3)} ${esc(fmtWindow(up.hh))}` : ''}</p>
+  <a class="reset" href="${esc(path)}" data-reset-empty>Clear all filters</a></div>`;
+  return { controls: filterControls(s, path, now), empty, count: visible.length };
+}
+
+const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
 
 export async function home({ env, url }) {
   const subscribed = url.searchParams.get('subscribed');
@@ -65,9 +86,11 @@ export async function home({ env, url }) {
   const bars = await allBarsWithHH(env.DB);
 
   // Show ALL bars — happy-hour-active first, then soonest upcoming, then the rest.
-  const ranked = rankBars(bars.map(b => ({ b, name: b.name, windows: effectiveWindows(b) })), now);
+  const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
+  const ranked = rankBars(bars.map(b => ({ b, name: b.name, windows: effectiveWindows(b) })), momentOf(state, now));
+  const fb = filterBlock(state, '/', now, bars);
   const rail = ranked.length
-    ? ranked.map(x => barCard(x.b, now)).join('')
+    ? ranked.map(x => barCard(x.b, now, { state, qs })).join('')
     : '<div class="empty">No bars on file yet.</div>';
 
   return html(layout({
@@ -75,17 +98,19 @@ export async function home({ env, url }) {
     desc: `Happy hours across Minneapolis + St Paul — ${bars.length} bars, filterable by neighborhood, time, and what's pouring right now.`,
     path: '/',
     wide: true,
+    noindex: !isDefault(state),
     body: `
 ${subscribed ? '<div class="ok-note">You\'re on the list. New deals + new bars, occasionally — never spam.</div>' : ''}
 <div class="actions">
   <button class="btn primary" data-nearme hidden>◉ Near me</button>
-  <a class="btn primary" data-nearme-fallback href="/neighborhoods">Browse neighborhoods</a>
+  <a class="btn primary" data-nearme-fallback ${keepAttrs('/neighborhoods', qs)}>Browse neighborhoods</a>
 </div>
 <p class="hint">location stays on your phone — we never see it</p>
-<div class="countline"><b data-count>${bars.length} bars</b><i></i><span data-clock>${clock(now)}</span></div>
-${FILTERS}
+<div class="countline"><b data-count aria-live="polite">${plural(fb.count)}</b><i></i><span data-clock>${clock(now)}</span></div>
+${fb.controls}
 <div data-cards data-ranked>${rail}</div>
-<p class="hint" style="margin-top:20px"><a href="/neighborhoods" style="color:var(--filament)">Browse all neighborhoods →</a></p>
+${fb.empty}
+<p class="hint" style="margin-top:20px"><a ${keepAttrs('/neighborhoods', qs)} style="color:var(--filament)">Browse all neighborhoods →</a></p>
 <button class="dice-fab" data-roulette aria-label="Bar roulette — jump to a random open bar" title="Bar roulette">🎲</button>`,
     jsonld: {
       '@context': 'https://schema.org', '@type': 'WebSite', name: '5PM MSP',
@@ -94,9 +119,10 @@ ${FILTERS}
   }));
 }
 
-export async function hoodPage({ env, params }) {
+export async function hoodPage({ env, params, url }) {
   if (params.hood === 'como') {
     const counts = await hoodCounts(env.DB);
+    const qs = filtersQuery(parseFilters(url.searchParams, nowInChicago()));
     const choices = Object.entries(COMO_CITIES).map(([slug, city]) => ({
       slug, name: placeLabel({ city, neighborhood: slug }),
       count: counts.find(h => h.slug === slug)?.count || 0,
@@ -105,13 +131,14 @@ export async function hoodPage({ env, params }) {
       title: 'Como happy hours — Minneapolis and St Paul — 5PM MSP',
       desc: 'Choose Como in Minneapolis or Como in St Paul.',
       path: '/como',
-      body: `<p class="crumb"><a href="/">home</a> / <a href="/neighborhoods">neighborhoods</a></p>
+      body: `<p class="crumb"><a ${keepAttrs('/', qs)}>home</a> / <a ${keepAttrs('/neighborhoods', qs)}>neighborhoods</a></p>
 <div class="hoodline"><h2>Which Como?</h2></div>
-${hoodChips(choices)}`,
+${hoodChips(choices, qs)}`,
     }));
   }
   if (!Object.hasOwn(HOODS, params.hood)) return null;
   const now = nowInChicago();
+  const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
   const comoCity = COMO_CITIES[params.hood];
   const bars = (await allBarsWithHH(env.DB)).filter(b =>
     b.neighborhood === params.hood && (!comoCity || b.city === comoCity));
@@ -120,19 +147,21 @@ ${hoodChips(choices)}`,
   const citySlug = comoCity || bars[0].city;
   const city = cityName(citySlug);
   const intro = hoodIntro(params.hood, bars);
+  const fb = filterBlock(state, `/${params.hood}`, now, bars);
   return html(layout({
     title: `${name} happy hours — ${city} — 5PM MSP`,
     desc: `Every happy hour we track in ${name}, ${city} — ${bars.length} bars with times, deals, and what's running right now.`,
     path: `/${params.hood}`,
     ogImage: bars.length ? `/og/hood/${params.hood}.png` : '/og.png',
-    noindex: !bars.length,
+    noindex: !bars.length || !isDefault(state),
     wide: true,
     body: `
-<p class="crumb"><a href="/">home</a> / <a href="/${esc(citySlug)}">${esc(city)}</a></p>
-<div class="hoodline"><h2>${esc(name)}</h2><em data-count>${bars.length} bars</em><time data-clock>${clock(now)}</time></div>
+<p class="crumb"><a ${keepAttrs('/', qs)}>home</a> / <a ${keepAttrs('/' + citySlug, qs)}>${esc(city)}</a></p>
+<div class="hoodline"><h2>${esc(name)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
-${FILTERS}
-<div data-cards>${bars.map(b => barCard(b, now, { showHood: false })).join('')}</div>
+${fb.controls}
+<div data-cards>${bars.map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
+${fb.empty}
 ${dayLinks()}
 <p class="hint">missing a bar? <a href="/submit" style="color:var(--filament)">add it</a></p>`,
     jsonld: [
@@ -151,14 +180,16 @@ ${dayLinks()}
   }));
 }
 
-export async function cityPage({ env, params }) {
+export async function cityPage({ env, params, url }) {
   const city = params.city;
   if (!Object.hasOwn(CITIES, city)) return null;
   const now = nowInChicago();
+  const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
   const bars = (await allBarsWithHH(env.DB)).filter(b => b.city === city);
   const hoods = (await hoodCounts(env.DB)).filter(h => h.city === city && h.slug !== city);
   if (!bars.length) return null;
   const label = hoods.length ? cityName(city) : placeLabel(bars[0]);
+  const fb = filterBlock(state, `/${city}`, now, bars);
   const intro = [
     hoods.length ? `Happy hours across ${label}, spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.` : `Happy hours across ${label}.`,
     statLine(bars),
@@ -169,13 +200,15 @@ export async function cityPage({ env, params }) {
     path: `/${city}`,
     ogImage: `/og/city/${city}.png`,
     wide: true,
+    noindex: !isDefault(state),
     body: `
-<p class="crumb"><a href="/">home</a></p>
-<div class="hoodline"><h2>${esc(label)}</h2><em data-count>${bars.length} bars</em><time data-clock>${clock(now)}</time></div>
+<p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
+<div class="hoodline"><h2>${esc(label)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
-${hoods.length ? hoodChips(hoods) : ''}
-${FILTERS}
-<div data-cards>${bars.map(b => barCard(b, now)).join('')}</div>
+${hoods.length ? hoodChips(hoods, qs) : ''}
+${fb.controls}
+<div data-cards>${bars.map(b => barCard(b, now, { state, qs })).join('')}</div>
+${fb.empty}
 ${dayLinks()}`,
     jsonld: [
       listJsonLd({ name: `${label} happy hours`, description: intro, path: `/${city}`, bars }),
@@ -205,15 +238,17 @@ const dayLinks = () => `<nav class="daylinks" aria-label="Happy hours by day">
 </nav>`;
 
 /** Shared renderer for the day + late-night pages. */
-function listingPage({ title, desc, path, heading, intro, bars, now }) {
+function listingPage({ title, desc, path, heading, intro, bars, now, state, qs }) {
+  const fb = filterBlock(state, path, now, bars);
   return html(layout({
-    title, desc, path, ogImage: `/og/day${path}.png`, wide: true,
+    title, desc, path, ogImage: `/og/day${path}.png`, wide: true, noindex: !isDefault(state),
     body: `
-<p class="crumb"><a href="/">home</a></p>
-<div class="hoodline"><h2>${esc(heading)}</h2><em data-count>${bars.length} bars</em><time data-clock>${clock(now)}</time></div>
+<p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
+<div class="hoodline"><h2>${esc(heading)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
-${FILTERS}
-<div data-cards>${bars.map(b => barCard(b, now)).join('')}</div>
+${fb.controls}
+<div data-cards>${bars.map(b => barCard(b, now, { state, qs })).join('')}</div>
+${fb.empty}
 ${dayLinks()}
 <p class="hint">missing a bar? <a href="/submit" style="color:var(--filament)">add it</a></p>`,
     jsonld: [
@@ -227,7 +262,7 @@ function browseWindows(bar) {
   return openingHours(bar).length ? effectiveWindows(bar) : bar.hh;
 }
 
-export async function dayPage({ env, params }) {
+export async function dayPage({ env, params, url }) {
   const day = DAYS.find(d => d.slug === params.day);
   if (!day) return null;
   const now = nowInChicago();
@@ -253,12 +288,14 @@ export async function dayPage({ env, params }) {
     intro: `${bars.length} bars across Minneapolis and St Paul run a happy hour on ${day.name}, listed earliest first. The first one starts at ${fmtTime(earliest)}, and ${verified} of these listings are verified against the bar's own site.`,
     bars,
     now,
+    state: parseFilters(url.searchParams, { dow: day.dow }),
+    qs: filtersQuery(parseFilters(url.searchParams, { dow: day.dow })),
   });
 }
 
 const LATE_START = 1260; // 9 PM
 
-export async function lateNightPage({ env }) {
+export async function lateNightPage({ env, url }) {
   const now = nowInChicago();
   const matched = (await allBarsWithHH(env.DB))
     .map(b => ({
@@ -282,10 +319,12 @@ export async function lateNightPage({ env }) {
     intro: `${bars.length} bars in Minneapolis and St Paul run a happy hour that starts at 9 PM or later, or keeps going past midnight. Listed latest first, so the top of this page is the last call worth crossing town for. The latest one starts at ${fmtTime(latest)}.`,
     bars,
     now,
+    state: parseFilters(url.searchParams, now),
+    qs: filtersQuery(parseFilters(url.searchParams, now)),
   });
 }
 
-export async function neighborhoodsPage({ env }) {
+export async function neighborhoodsPage({ env, url }) {
   const hoods = await hoodCounts(env.DB);
   const groups = [
     { name: 'Minneapolis', hoods: [], link: '/minneapolis' },
@@ -297,18 +336,19 @@ export async function neighborhoodsPage({ env }) {
     else if (h.city === 'st-paul') groups[1].hoods.push(h);
     else groups[2].hoods.push(h);
   }
+  const qs = filtersQuery(parseFilters(url.searchParams, nowInChicago()));
   const total = hoods.reduce((n, h) => n + h.count, 0);
   return html(layout({
     title: 'Browse neighborhoods — 5PM MSP',
     desc: `Every neighborhood we track across the Twin Cities — ${total} bars with happy hours.`,
     path: '/neighborhoods',
     body: `
-<p class="crumb"><a href="/">home</a></p>
+<p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
 <div class="rail-label"><h2>Browse neighborhoods</h2><small>${total} bars</small></div>
 ${groups.filter(g => g.hoods.length).map(g => `
-<div class="rail-label"><h2 style="font-size:19px">${g.link ? `<a href="${g.link}" style="text-decoration:none">${esc(g.name)}</a>` : esc(g.name)}</h2>
+<div class="rail-label"><h2 style="font-size:19px">${g.link ? `<a ${keepAttrs(g.link, qs)} style="text-decoration:none">${esc(g.name)}</a>` : esc(g.name)}</h2>
 <small>${g.hoods.reduce((n, h) => n + h.count, 0)} bars</small></div>
-${hoodChips(g.hoods)}`).join('')}`,
+${hoodChips(g.hoods, qs)}`).join('')}`,
   }));
 }
 
@@ -397,6 +437,7 @@ export async function barPage({ env, params, url, ctx }) {
   if (!bar) return null;
   const now = nowInChicago();
   const ok = url.searchParams.get('ok');
+  const fstate = parseFilters(url.searchParams, now), qs = filtersQuery(fstate);
 
   // Arrived from a shared link? Count it, off the response path. Bad/oversized
   // tokens are ignored rather than stored — this is untrusted query input.
@@ -415,7 +456,7 @@ export async function barPage({ env, params, url, ctx }) {
   const infoBtn = bar.verified && bar.last_verified
     ? `<button class="info" data-info="Last verified ${lv}" aria-label="Last verified ${lv}" title="Last verified ${lv}">${icon('info')}</button>`
     : '';
-  const { shown, attrs, pills, warning, label } = schedule(bar, now);
+  const { shown, attrs, pills, warning, label, windows } = schedule(bar, now);
   const hhItems = pills || '<span class="hh-none">Not on file yet — report it below.</span>';
   const hasHours = label !== '';
   const hoursSection = hasHours ? `
@@ -432,7 +473,14 @@ export async function barPage({ env, params, url, ctx }) {
   const foodRow = bar.food ? `<div class="hrow hrow--div"><span class="hrow-k">Food</span><div class="hrow-v hrow-plain">${esc(bar.food)}</div></div>` : '';
   const seatingRow = bar.seating ? `<div class="hrow hrow--div"><span class="hrow-k">Seating</span><div class="hrow-v hrow-plain">${esc(bar.seating)}</div></div>` : '';
 
-  const hoursPanel = `<div class="hours-panel" ${attrs}>
+  // The window the visitor is planning around, kept apart from the live status.
+  let planNote = '';
+  if (fstate.view === 'plan') {
+    const d = describe(windows, now, fstate);
+    planNote = `<div class="plan-note" data-plan-note><span class="k">Planned · ${esc(planLabel(fstate))}</span>
+  <span class="v">${d.cls === 'plan' ? `Happy hour ${esc(d.text.slice(d.text.indexOf(': ') + 2))}` : esc(d.text)}</span>${d.deal ? `<span class="deal">${esc(d.deal)}</span>` : ''}</div>`;
+  }
+  const hoursPanel = `${planNote}<div class="hours-panel" ${attrs}>
   <div class="hrow">
     <span class="hrow-k">Happy Hr</span>
     <div class="hrow-v">${hhItems}${infoBtn} ${warning}</div>
@@ -494,9 +542,9 @@ export async function barPage({ env, params, url, ctx }) {
     ogImage: `/og/bar/${bar.slug}.png`,
     // Closed venues keep a resolving page so existing links don't 404, but
     // they're dropped from every listing and told not to stay in the index.
-    noindex: !!bar.closed,
+    noindex: !!bar.closed || !isDefault(fstate),
     body: `
-<p class="crumb">${crumbs.map(c => `<a href="${esc(c.path)}">${esc(c.name)}</a>`).join(' / ')}</p>
+<p class="crumb">${crumbs.map(c => `<a ${keepAttrs(c.path, qs)}>${esc(c.name)}</a>`).join(' / ')}</p>
 <div class="bar-head"><h2>${esc(bar.name)}</h2><div class="bar-actions">${favBtn(bar, favN)}</div></div>
 ${bar.closed ? `<div class="closed-note"><b>Permanently closed.</b> ${esc(bar.closed_note || '')} This page stays up so old links still work, but the bar is off our lists.</div>` : ''}
 <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>

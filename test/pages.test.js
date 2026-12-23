@@ -340,7 +340,7 @@ test('seed browse destinations partition all open venue slugs exactly once', asy
   const open = bars.filter(b => !b.closed);
   const browse = await render('/neighborhoods');
   const actual = [];
-  for (const [, path, count] of browse.matchAll(/class="hood" href="([^"]+)">[^<]+<small>(\d+)</g)) {
+  for (const [, path, count] of browse.matchAll(/class="hood" data-keep="[^"]*" href="([^"]+)">[^<]+<small>(\d+)</g)) {
     const page = await render(path);
     const slugs = [...page.matchAll(/<article [^>]*data-slug="([^"]+)"/g)].map(m => m[1]);
     assert.equal(slugs.length, +count, path);

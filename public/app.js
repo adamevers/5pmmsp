@@ -1,7 +1,11 @@
 // Client enhancements: live clock + countdowns, near-me sort, filters,
 // favorites (localStorage), share + report modals, info tooltip, platform-aware
 // directions. Privacy: geolocation + distance math stay on this device.
-import { nowInChicago as chicagoNow, isActive, nextStart, rankBars, windowStatus, fmtWindow } from './time.js';
+import { nowInChicago as chicagoNow, isActive, rankBars, windowStatus, fmtWindow } from './time.js';
+import {
+  parseFilters, writeFilters, filtersQuery, hasFacets, isDefault, momentOf, matches, describe,
+  nextUp, emptyText, DAY_KEYS, timeParam,
+} from './filters.js';
 
 (() => {
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -17,30 +21,29 @@ import { nowInChicago as chicagoNow, isActive, nextStart, rankBars, windowStatus
     schedules.set(card, { hh: JSON.parse(card.dataset.hh), hours: JSON.parse(card.dataset.hours) });
   }
 
-  function updateStatuses(now, selected) {
+  // `state` (filters) is declared further down; this only runs after it exists.
+  function updateStatuses(now) {
     updateClock(now);
+    const moment = momentOf(state, now);
     for (const [card, { hh, hours }] of schedules) {
       const open = card.querySelector('[data-open]');
-      if (open) {
+      if (open) {   // actual status, always real now
         const live = hours.some(h => isActive(h, now));
         open.textContent = live ? 'Open' : 'Closed';
         open.className = live ? 'is-open' : 'is-closed';
       }
-      const match = selected && hh.find(h => isActive(h, selected));
+      if (!card.matches('.card')) continue;
       card.querySelectorAll('.hh-pill').forEach((pill, i) =>
-        pill.classList.toggle('on', !!hh[i] && isActive(hh[i], selected || now)));
+        pill.classList.toggle('on', !!hh[i] && isActive(hh[i], moment)));
       const el = card.querySelector('[data-status]');
       if (!el) continue;
-      const st = windowStatus(hh, now);
-      card.classList.toggle('active', !selected && st.cls === 'now');
-      el.className = match ? 'next' : st.cls;
-      if (match) {
-        const startDay = selected.minutes < match.start_min ? (selected.dow + 6) % 7 : selected.dow;
-        el.textContent = `${DOW[startDay]} · ${fmtWindow(match)}`;
-      } else el.textContent = st.text;
+      const st = state.view === 'plan' ? describe(hh, now, state) : windowStatus(hh, now);
+      card.classList.toggle('active', st.cls === 'now');
+      el.className = st.cls;
+      el.textContent = st.text;
       const deal = card.querySelector('[data-deal]');
       if (deal && hh.length) {
-        deal.textContent = (match ? match.deals : st.deal) || '';
+        deal.textContent = st.deal || '';
         deal.hidden = !deal.textContent;
       }
     }
@@ -81,7 +84,7 @@ import { nowInChicago as chicagoNow, isActive, nextStart, rankBars, windowStatus
       const next = Math.max(0, (parseInt(n.textContent, 10) || 0) + (on ? 1 : -1));
       n.textContent = next ? String(next) : '';
     }
-    if (document.querySelector('[data-f="saved"][aria-pressed="true"]')) applyFilters();
+    if (state.saved) applyFilters();
   });
 
   // ---------- near me ----------
@@ -118,128 +121,132 @@ import { nowInChicago as chicagoNow, isActive, nextStart, rankBars, windowStatus
     });
   }
 
-  // ---------- filters: status rail (when?) + pill shelf (what kind?) ----------
+  // ---------- filters: URL is the single source of truth ----------
+  // The server renders the same state from the query string; this layer keeps it
+  // live and in sync with reload and back/forward. Never put location or saved
+  // bar IDs in the URL.
   const filters = document.querySelector('[data-filters]');
+  const form = document.querySelector('[data-filterform]');
   const rail = document.querySelector('[data-status-rail]');
   const timerow = document.querySelector('[data-timerow]');
-  let meta = {};                 // slug -> bar (from /api/bars.json)
-  let status = 'all';            // all | open | hh | time
-  const hhSel = { day: chicagoNow().dow, time: 1020 };
+  const readUrl = () => parseFilters(new URLSearchParams(location.search), chicagoNow());
+  let state = readUrl();
+  let lastPlan = { day: state.day, time: state.time };
+
   function updateCount(n) {
     const el = document.querySelector('[data-count]');
-    if (!el) return;
-    el.textContent = `${n} bar${n === 1 ? '' : 's'}`;
+    if (el) el.textContent = `${n} bar${n === 1 ? '' : 's'}`;
   }
   function applyFilters(now = chicagoNow()) {
-    const selected = status === 'time' ? { dow: hhSel.day, minutes: hhSel.time } : null;
-    updateStatuses(now, selected);
+    updateStatuses(now);
     if (!container) return;
-    const active = filters ? [...filters.querySelectorAll('[aria-pressed="true"]')] : [];
-    const groups = {};
-    for (const b of active) (groups[b.dataset.f] ||= []).push(b.dataset.v);
-    let shown = 0, upcoming = null;
+    const moment = momentOf(state, now);
+    let shown = 0;
+    const visible = [];
     cards().forEach(c => {
-      const m = meta[c.dataset.slug];
-      let show = true;
-      for (const [f, vals] of Object.entries(groups)) {
-        if (f === 'saved') { if (!favs.has(c.dataset.slug)) show = false; }
-        else if (vals[0] === undefined) { if (!m || !m[f]) show = false; }      // boolean flag
-        else if (!m || !vals.includes(String(m[f]))) show = false;              // value match
-      }
       const { hh, hours } = schedules.get(c);
-      if (show && status !== 'all') {
-        const windows = status === 'open' ? hours : hh;
-        show = windows.some(h => isActive(h, selected || now));
-        if (!show && status === 'hh') {
-          const next = nextStart(hh, now);
-          if (next && (!upcoming || next.inMinutes < upcoming.inMinutes)) upcoming = { ...next, card: c };
-        }
-      }
+      const d = c.dataset;
+      let show = matches({
+        windows: hh, hours, price: d.price, category: d.cat,
+        patio: 'patio' in d, rooftop: 'rooftop' in d, verified: 'verified' in d,
+      }, state, now);
+      if (show && state.saved && !favs.has(d.slug)) show = false;
       c.hidden = !show;
-      if (show) shown++;
+      if (show) { shown++; visible.push(c); }
     });
     updateCount(shown);
-    const hint = document.querySelector('[data-upcoming]');
-    if (!hint) return;
-    hint.hidden = shown > 0 || status !== 'hh';
-    if (hint.hidden) return;
-    hint.textContent = 'No confirmed happy hours now. ';
-    if (upcoming) {
-      const { card, dow, hh } = upcoming;
+    const empty = document.querySelector('[data-empty]');
+    if (!empty) return;
+    empty.hidden = shown > 0;
+    if (shown > 0) return;
+    empty.querySelector('[data-empty-text]').textContent = emptyText(state);
+    const hint = empty.querySelector('[data-upcoming]');
+    hint.textContent = '';
+    const up = nextUp(cards().map(c => ({ c, windows: schedules.get(c).hh })), moment);
+    if (up) {
       const link = document.createElement('a');
-      link.href = card.querySelector('.card-link').href;
-      link.textContent = `Next up: ${card.querySelector('h3').textContent} · ${DOW[dow]} ${fmtWindow(hh)}`;
-      hint.append(link);
-    } else hint.append('Try All hours or clear filters.');
-  }
-  function setStatus(st) {
-    status = st;
-    if (rail) rail.querySelectorAll('button[data-st]').forEach(x =>
-      x.setAttribute('aria-pressed', String(x.dataset.st === st)));
-    applyFilters();
-  }
-  if (rail && container) {
-    rail.addEventListener('click', e => {
-      const b = e.target.closest('button[data-st]');
-      if (!b) return;
-      if (b.dataset.st === 'time') {
-        // Toggle the picker; activating sets status=time, closing reverts to all
-        const opening = timerow.hidden;
-        timerow.hidden = !opening;
-        b.setAttribute('aria-expanded', String(opening));
-        setStatus(opening ? 'time' : 'all');
-        return;
-      }
-      if (timerow && !timerow.hidden) {
-        timerow.hidden = true;
-        rail.querySelector('[data-st="time"]')?.setAttribute('aria-expanded', 'false');
-      }
-      setStatus(b.dataset.st);
-    });
-    const daySel = document.querySelector('[data-hh-day]');
-    const timeSel = document.querySelector('[data-hh-time]');
-    if (daySel && timeSel) {
-      daySel.value = String(hhSel.day);
-      // Dropdowns auto-apply — no Search button needed
-      daySel.addEventListener('change', () => { hhSel.day = +daySel.value; applyFilters(); });
-      timeSel.addEventListener('change', () => { hhSel.time = +timeSel.value; applyFilters(); });
+      link.href = up.item.c.querySelector('.card-link').href;
+      link.textContent = up.item.c.querySelector('h3').textContent;
+      hint.append('Next up: ', link, ` · ${DOW[up.dow]} ${fmtWindow(up.hh)}`);
     }
   }
-  const filtersBtn = document.querySelector('[data-filters-toggle]');
-  if (filtersBtn && filters) filtersBtn.addEventListener('click', () => {
-    const open = filtersBtn.getAttribute('aria-expanded') === 'true';
-    filtersBtn.setAttribute('aria-expanded', String(!open));
-    filters.hidden = open;
-  });
-  if (filters && container) {
-    filters.addEventListener('click', e => {
-      const b = e.target.closest('button[data-f]');
-      if (!b) return;
-      const turningOn = b.getAttribute('aria-pressed') !== 'true';
-      b.setAttribute('aria-pressed', String(turningOn));
-      applyFilters();
+  // Reflect `state` in the controls and re-point every link that carries it.
+  function syncControls() {
+    const q = filtersQuery(state);
+    rail?.querySelectorAll('a[data-st]').forEach(a => {
+      a.toggleAttribute('aria-current', a.dataset.st === state.view);
+      if (a.dataset.st === state.view) a.setAttribute('aria-current', 'true');
+      a.href = location.pathname + filtersQuery({ ...state, view: a.dataset.st });
     });
-    fetch('/api/bars.json').then(r => r.json())
-      .then(({ bars }) => { meta = Object.fromEntries(bars.map(b => [b.slug, b])); applyFilters(); })
-      .catch(() => {});
+    if (form) {
+      form.elements.view.value = state.view;
+      if (timerow) timerow.hidden = state.view !== 'plan';
+      form.elements.day.value = DAY_KEYS[state.day];
+      form.elements.time.value = timeParam(state.time);
+      form.querySelectorAll('input[type="checkbox"]').forEach(i => {
+        const v = i.name === 'price' ? state.price.includes(+i.value)
+          : i.name === 'cat' ? state.cat.includes(i.value) : state[i.name];
+        i.checked = !!v;
+      });
+      if (filters && hasFacets({ ...state, saved: false })) filters.open = true;
+      form.querySelectorAll('[data-reset]').forEach(a => { a.hidden = isDefault(state); });
+    }
+    document.querySelectorAll('[data-reset-empty]').forEach(a => { a.href = location.pathname; });
+    document.querySelectorAll('[data-keep]').forEach(a => { a.href = a.dataset.keep + q; });
+    const bad = document.querySelector('[data-invalid]');
+    if (bad && !state.invalid.length) bad.hidden = true;
   }
-  let lastMinute, lastDay = hhSel.day;
+  function commit(next, { push = true } = {}) {
+    state = { ...next, invalid: [] };
+    if (state.view === 'plan') lastPlan = { day: state.day, time: state.time };
+    const url = new URL(location.href);
+    writeFilters(url.searchParams, state);
+    const target = url.pathname + url.search;
+    if (target !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', target);
+    syncControls();
+    applyFilters();
+  }
+  const fromForm = () => {
+    const f = new FormData(form);
+    return parseFilters(new URLSearchParams([...f].filter(([, v]) => v !== '')), chicagoNow());
+  };
+  if (container && form) {
+    if (form.querySelector('[data-apply]')) form.querySelector('[data-apply]').hidden = true; // auto-applies with JS
+    form.addEventListener('submit', e => { e.preventDefault(); commit(fromForm()); });
+    form.addEventListener('change', () => {
+      const next = fromForm();
+      next.view = state.view;
+      commit(next, { push: false });
+    });
+    rail?.addEventListener('click', e => {
+      const a = e.target.closest('a[data-st]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      const next = { ...state, view: a.dataset.st };
+      if (next.view === 'plan') Object.assign(next, lastPlan);
+      commit(next);
+      if (next.view === 'plan') document.querySelector('[data-hh-day]')?.focus();
+    });
+    document.querySelectorAll('[data-reset], [data-reset-empty]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      commit(parseFilters('', chicagoNow()));
+    }));
+    window.addEventListener('popstate', () => { state = readUrl(); syncControls(); applyFilters(); });
+    // Normalise odd links (bad values, stray param order) without adding history.
+    commit(state, { push: false });
+  } else syncControls();
+
+  let lastMinute;
   function tick() {
     const minute = Math.floor(Date.now() / 60000);
     if (minute === lastMinute) return;
     lastMinute = minute;
     const now = chicagoNow();
-    if (status !== 'time' && lastDay !== now.dow) {
-      hhSel.day = now.dow;
-      const day = document.querySelector('[data-hh-day]');
-      if (day) day.value = String(now.dow);
-    }
-    lastDay = now.dow;
     if (container?.hasAttribute('data-ranked')) {
       const current = cards();
       const ranked = rankBars(current.map(card => ({
         card, name: card.querySelector('h3').textContent, windows: schedules.get(card).hh,
-      })), now);
+      })), momentOf(state, now));
       ranked.forEach(({ card }, i) => {
         if (container.children[i] !== card) container.insertBefore(card, container.children[i]);
       });

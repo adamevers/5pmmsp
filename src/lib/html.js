@@ -1,6 +1,7 @@
 // SSR building blocks: escape, page layout, bar card.
 import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
 import { placeLabel, CITIES, categoryName, priceLabel } from './data.js';
+import { describe, matches, momentOf } from './filters.js';
 
 export const esc = s => String(s ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -57,7 +58,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=14">
+<link rel="stylesheet" href="/style.css?v=15">
 ${jsonldTags(jsonld)}
 </head>
 <body>
@@ -87,7 +88,7 @@ ${body}
   Your location never leaves your phone.</p>
 </footer>
 </div>
-${includeAppJs ? '<script type="module" src="/app.js?v=13"></script>' : ''}
+${includeAppJs ? '<script type="module" src="/app.js?v=14"></script>' : ''}
 <!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
 <script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
 </body>
@@ -101,7 +102,7 @@ export function statusText(bar, now) {
   return { cls, text };
 }
 
-export function schedule(bar, now) {
+export function schedule(bar, now, moment = now) {
   const windows = effectiveWindows(bar);
   const hours = openingHours(bar);
   const shown = windows.length ? windows : bar.hh;
@@ -109,12 +110,22 @@ export function schedule(bar, now) {
     : !windows.length && bar.hh.length ? 'Check happy hour times' : '';
   const attrs = `data-hh="${esc(JSON.stringify(windows))}" data-hours="${esc(JSON.stringify(hours))}"`;
   const pills = shown.map(h =>
-    `<span class="hh-pill${windows.length && isActive(h, now) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('');
+    `<span class="hh-pill${windows.length && isActive(h, moment) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('');
   const open = hours.some(h => isActive(h, now));
   const label = hours.length
     ? `<span data-open class="${open ? 'is-open' : 'is-closed'}">${open ? 'Open' : 'Closed'}</span>` : '';
   return { windows, shown, attrs, pills, warning, label };
 }
+
+/** href + data-keep: no-JS gets the full link, app.js re-points it as filters change. */
+export const keepAttrs = (path, qs = '') =>
+  `data-keep="${esc(path)}" href="${esc(path + qs)}"`;
+
+/** Does this bar belong in the list for the current filter state? (`saved` is client-only.) */
+export const barMatches = (bar, state, now) => matches({
+  windows: effectiveWindows(bar), hours: openingHours(bar), price: bar.price,
+  category: bar.category, patio: bar.patio, rooftop: bar.rooftop, verified: bar.verified,
+}, state, now);
 
 /**
  * One enamel card. `now` from nowInChicago().
@@ -162,18 +173,20 @@ export const barFlags = bar => [
   bar.skyway ? '<span class="chip">❄ skyway</span>' : '',
 ].join('');
 
-export function barCard(bar, now, { showHood = true, dist = true, link = true } = {}) {
-  const { windows, shown, attrs, pills, warning, label } = schedule(bar, now);
-  const st = windowStatus(windows, now);
+export function barCard(bar, now, { showHood = true, dist = true, link = true, state = null, qs = '' } = {}) {
+  const moment = state ? momentOf(state, now) : now;
+  const { windows, shown, attrs, pills, warning, label } = schedule(bar, now, moment);
+  const st = state?.view === 'plan' ? describe(windows, now, state) : windowStatus(windows, now);
   const active = st.cls === 'now';
+  const hidden = state && !barMatches(bar, state, now);
   const title = link
-    ? `<a class="card-link" href="/bar/${esc(bar.slug)}">${esc(bar.name)}</a>`
+    ? `<a class="card-link" ${keepAttrs(`/bar/${bar.slug}`, qs)}>${esc(bar.name)}</a>`
     : esc(bar.name);
   const hhPills = pills || '<span class="hh-none">not on file</span>';
   const hoursRow = `<div class="kv"><span class="k">Hours</span><span class="v">${label} ${warning}</span></div>`;
   const deal = windows.length ? st.deal : shown[0]?.deals;
   const loc = esc(showHood || !bar.neighborhood ? placeLabel(bar, ' · ') : cityName(bar.city));
-  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" ${attrs}>
+  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}"${hidden ? ' hidden' : ''} data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-price="${bar.price ?? ''}" data-cat="${esc(bar.category ?? '')}"${bar.patio ? ' data-patio' : ''}${bar.rooftop ? ' data-rooftop' : ''}${bar.verified ? ' data-verified' : ''} ${attrs}>
   <div class="top"><h3>${title}</h3><div class="top-right">${dist ? '<span class="dist" data-dist hidden></span>' : ''}${favBtn(bar)}</div></div>
   <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
   ${priceMarks(bar.price)}
@@ -181,7 +194,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true } 
   <div class="kv"><span class="k">Happy Hr</span><span class="v">${hhPills}</span></div>
   ${hoursRow}
   <p class="deal" data-deal${deal ? '' : ' hidden'}>${esc(deal)}</p>
-  <div class="card-foot"><span class="${st.cls}" data-status>${st.text}</span></div>
+  <div class="card-foot"><span class="${st.cls}" data-status>${esc(st.text)}</span></div>
 </article>`;
 }
 
