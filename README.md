@@ -13,13 +13,17 @@ Free, no ads, location-aware, built for Minneapolis–St Paul.
 ## Develop
 
 ```
-npm test           # unit tests (node:test)
+npm test           # smoke + unit tests (node:test)
 npm run dev        # wrangler dev (local D1)
 npm run seed:sql   # regenerate seed/seed.sql from seed/bars.json
 ```
 
 Local DB: `wrangler d1 migrations apply 5pmmsp --local` then
 `wrangler d1 execute 5pmmsp --local --file seed/seed.sql`.
+
+`npm test` runs the smoke tests; the build runs them first (`build.command`
+in `wrangler.jsonc`), so a failing test turns "Workers Builds: 5pmmsp" red.
+The tests use fixtures only: no network, no secrets, no production DB.
 
 ## Deploy
 
