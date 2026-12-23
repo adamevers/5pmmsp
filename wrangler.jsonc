@@ -8,6 +8,9 @@
   // (or attach 5pmmsp.com to the worker in the dash), then flip workers_dev off.
   // "routes": [{ "pattern": "5pmmsp.com", "custom_domain": true }],
   "workers_dev": true,
+  // Runs before every deploy and version upload (Workers Builds included), so a
+  // failing smoke test fails the build. Offline: fixtures only.
+  "build": { "command": "npm test" },
   "d1_databases": [
     { "binding": "DB", "database_name": "5pmmsp", "database_id": "9a5bc94e-058a-40c3-a098-5c74857c9f32" }
   ],
