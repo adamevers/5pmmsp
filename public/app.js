@@ -6,6 +6,7 @@ import {
   parseFilters, writeFilters, filtersQuery, hasFacets, isDefault, momentOf, matches, describe,
   nextUp, emptyText, DAY_KEYS, timeParam,
 } from './filters.js';
+import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './search.js';
 
 (() => {
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -18,7 +19,11 @@ import {
   }
   const schedules = new Map();
   for (const card of document.querySelectorAll('[data-hh]')) {
-    schedules.set(card, { hh: JSON.parse(card.dataset.hh), hours: JSON.parse(card.dataset.hours) });
+    // Search data is parsed + normalised once here, so a keystroke only compares words.
+    schedules.set(card, {
+      hh: JSON.parse(card.dataset.hh), hours: JSON.parse(card.dataset.hours),
+      search: card.dataset.s ? compile(JSON.parse(card.dataset.s)) : null,
+    });
   }
 
   // `state` (filters) is declared further down; this only runs after it exists.
@@ -90,6 +95,7 @@ import {
   // ---------- near me ----------
   const container = document.querySelector('[data-cards]');
   const cards = () => container ? [...container.querySelectorAll('.card')] : [];
+  let nearSorted = false;   // distance order wins over relevance once Near me ran
   const btn = document.querySelector('[data-nearme]');
   const fallback = document.querySelector('[data-nearme-fallback]');
   if (container && btn && 'geolocation' in navigator) {
@@ -114,6 +120,7 @@ import {
           });
         btn.innerHTML = '<span class="nm-ico">◉</span><span>sorted by distance</span>'; // static markup
         container.removeAttribute('data-ranked');
+        nearSorted = true;
         btn.disabled = true;
       }, () => {
         btn.textContent = '◉ location unavailable'; btn.disabled = true;
@@ -130,31 +137,71 @@ import {
   const rail = document.querySelector('[data-status-rail]');
   const timerow = document.querySelector('[data-timerow]');
   const readUrl = () => parseFilters(new URLSearchParams(location.search), chicagoNow());
+  const qInput = document.querySelector('[data-q]');
+  const qStatus = document.querySelector('[data-search-status]');
+  const origin = new Map(cards().map((c, i) => [c, i]));   // server order, to restore after a search
   let state = readUrl();
+  let lastQ = '', statusTimer;
   let lastPlan = { day: state.day, time: state.time };
 
   function updateCount(n) {
     const el = document.querySelector('[data-count]');
     if (el) el.textContent = `${n} bar${n === 1 ? '' : 's'}`;
   }
-  function applyFilters(now = chicagoNow()) {
-    updateStatuses(now);
+  // Search status is announced politely, and not on every keystroke.
+  function paintStatus(n, wait = 0) {
+    if (!qStatus) return;
+    clearTimeout(statusTimer);
+    const paint = () => {
+      qStatus.hidden = !state.q;
+      qStatus.textContent = state.q ? searchStatus(state.q, n) : '';
+    };
+    if (wait && state.q) statusTimer = setTimeout(paint, wait); else paint();
+  }
+  // Best name/place matches first; ties keep ranked (or server) order; Near me's distance order is left alone.
+  function reorder(now) {
+    if (!container || nearSorted) return;
+    let list = cards();
+    if (container.hasAttribute('data-ranked')) {
+      list = rankBars(list.map(card => ({
+        card, name: card.querySelector('h3').textContent, windows: schedules.get(card).hh,
+      })), momentOf(state, now)).map(x => x.card);
+    } else list.sort((a, b) => origin.get(a) - origin.get(b));
+    const q = parseQuery(state.q);
+    if (q) {
+      const score = new Map(list.map(c => [c, scoreBar(schedules.get(c).search, q).score]));
+      list.sort((a, b) => score.get(b) - score.get(a));   // stable
+    }
+    list.forEach((card, i) => { if (container.children[i] !== card) container.insertBefore(card, container.children[i]); });
+  }
+  function applyFilters(now = chicagoNow(), { typing = false } = {}) {
+    if (!typing) updateStatuses(now);   // statuses do not depend on the query
     if (!container) return;
     const moment = momentOf(state, now);
+    const q = parseQuery(state.q);
     let shown = 0;
     const visible = [];
     cards().forEach(c => {
-      const { hh, hours } = schedules.get(c);
+      const { hh, hours, search } = schedules.get(c);
       const d = c.dataset;
       let show = matches({
         windows: hh, hours, price: d.price, category: d.cat,
-        patio: 'patio' in d, rooftop: 'rooftop' in d, verified: 'verified' in d,
+        patio: 'patio' in d, rooftop: 'rooftop' in d, verified: 'verified' in d, search,
       }, state, now);
       if (show && state.saved && !favs.has(d.slug)) show = false;
       c.hidden = !show;
+      const note = c.querySelector('[data-deal-match]');
+      if (note) {
+        const hit = show && q ? scoreBar(search, q).deal : null;
+        note.hidden = !hit;
+        note.textContent = hit ? `Deal match: ${hit}` : '';
+      }
       if (show) { shown++; visible.push(c); }
     });
+    if (state.q || lastQ) reorder(now);
+    lastQ = state.q;
     updateCount(shown);
+    paintStatus(shown, typing ? 500 : 0);
     const empty = document.querySelector('[data-empty]');
     if (!empty) return;
     empty.hidden = shown > 0;
@@ -162,7 +209,7 @@ import {
     empty.querySelector('[data-empty-text]').textContent = emptyText(state);
     const hint = empty.querySelector('[data-upcoming]');
     hint.textContent = '';
-    const up = nextUp(cards().map(c => ({ c, windows: schedules.get(c).hh })), moment);
+    const up = state.q ? null : nextUp(cards().map(c => ({ c, windows: schedules.get(c).hh })), moment);
     if (up) {
       const link = document.createElement('a');
       link.href = up.item.c.querySelector('.card-link').href;
@@ -192,6 +239,16 @@ import {
       form.querySelectorAll('[data-reset]').forEach(a => { a.hidden = isDefault(state); });
     }
     document.querySelectorAll('[data-reset-empty]').forEach(a => { a.href = location.pathname; });
+    const plain = filtersQuery({ ...parseFilters('', chicagoNow()), q: state.q });
+    document.querySelectorAll('[data-q-clear]').forEach(a => {
+      a.hidden = !state.q; a.href = location.pathname + filtersQuery({ ...state, q: '' });
+    });
+    document.querySelectorAll('[data-q-only]').forEach(a => {
+      a.hidden = !state.q || isDefault({ ...state, q: '' }); a.href = location.pathname + plain;
+    });
+    document.querySelectorAll('[data-q-all]').forEach(a => { a.hidden = !state.q || location.pathname === '/'; });
+    // Never rewrite the box while someone is typing in it (it would eat trailing spaces).
+    if (qInput && (document.activeElement !== qInput || cleanQuery(qInput.value) !== state.q)) qInput.value = state.q;
     document.querySelectorAll('[data-keep]').forEach(a => { a.href = a.dataset.keep + q; });
     const bad = document.querySelector('[data-invalid]');
     if (bad && !state.invalid.length) bad.hidden = true;
@@ -214,7 +271,7 @@ import {
     return parseFilters(new URLSearchParams([...f].filter(([, v]) => v !== '')), chicagoNow());
   };
   if (container && form) {
-    if (form.querySelector('[data-apply]')) form.querySelector('[data-apply]').hidden = true; // auto-applies with JS
+    document.querySelectorAll('[data-apply]').forEach(b => { b.hidden = true; }); // auto-applies with JS
     form.addEventListener('submit', e => { e.preventDefault(); commit(fromForm()); });
     form.addEventListener('change', () => {
       const next = fromForm();
@@ -234,6 +291,28 @@ import {
       e.preventDefault();
       commit(parseFilters('', chicagoNow()));
     }));
+    // Typing filters in place; the URL follows quietly (replace, not push) so Back is not flooded.
+    let urlTimer;
+    qInput?.addEventListener('input', () => {
+      const q = cleanQuery(qInput.value);
+      if (q === state.q) return;
+      state = { ...state, q, invalid: [] };
+      applyFilters(chicagoNow(), { typing: true });
+      clearTimeout(urlTimer);
+      urlTimer = setTimeout(() => commit(state, { push: false }), 300);
+    });
+    qInput?.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && qInput.value) { e.preventDefault(); qInput.value = ''; commit({ ...state, q: '' }); }
+    });
+    document.querySelectorAll('[data-q-clear]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      commit({ ...state, q: '' });
+      qInput?.focus();
+    }));
+    document.querySelectorAll('[data-q-only]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      commit({ ...parseFilters('', chicagoNow()), q: state.q });
+    }));
     window.addEventListener('popstate', () => { state = readUrl(); syncControls(); applyFilters(); });
     // Normalise odd links (bad values, stray param order) without adding history.
     commit(state, { push: false });
@@ -245,7 +324,7 @@ import {
     if (minute === lastMinute) return;
     lastMinute = minute;
     const now = chicagoNow();
-    if (container?.hasAttribute('data-ranked')) {
+    if (container?.hasAttribute('data-ranked') && !state.q) {
       const current = cards();
       const ranked = rankBars(current.map(card => ({
         card, name: card.querySelector('h3').textContent, windows: schedules.get(card).hh,

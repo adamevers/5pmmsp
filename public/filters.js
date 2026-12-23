@@ -2,6 +2,7 @@
 // Imported by the worker (SSR) and by app.js so both always agree.
 // Privacy: state is only view/day/time/facets. Never location, never saved IDs.
 import { isActive, nextStart, windowStatus, fmtTime, fmtWindow, fmtDows } from './time.js';
+import { cleanQuery, parseQuery, scoreBar } from './search.js';
 
 export const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -13,7 +14,7 @@ export const DEFAULT_TIME = 1020; // 5:00 PM
 /** Every half hour of the day, midnight first (12:00 AM is the start of that calendar day). */
 export const TIME_CHOICES = Array.from({ length: 48 }, (_, i) => i * 30);
 
-const KEYS = ['view', 'day', 'time', 'price', 'cat', ...FLAGS, 'saved'];
+const KEYS = ['q', 'view', 'day', 'time', 'price', 'cat', ...FLAGS, 'saved'];
 const pad = n => String(n).padStart(2, '0');
 
 export const timeParam = min => pad(Math.floor(min / 60)) + pad(min % 60);
@@ -34,7 +35,7 @@ export function parseFilters(search, today = { dow: 0 }) {
   const invalid = [];
   const s = {
     view: 'all', day: today.dow, time: DEFAULT_TIME,
-    price: [], cat: [], patio: false, rooftop: false, verified: false, saved: false, invalid,
+    price: [], cat: [], patio: false, rooftop: false, verified: false, saved: false, q: cleanQuery(p.get('q')), invalid,
   };
   const view = p.get('view');
   if (view !== null) {
@@ -69,6 +70,7 @@ export function parseFilters(search, today = { dow: 0 }) {
 /** Write canonical filter params into `params` (other params are left alone). */
 export function writeFilters(params, s) {
   for (const k of KEYS) params.delete(k);
+  if (s.q) params.set('q', s.q);
   if (s.view !== 'all') params.set('view', s.view);
   if (s.view === 'plan') { params.set('day', DAY_KEYS[s.day]); params.set('time', timeParam(s.time)); }
   if (s.price.length) params.set('price', [...s.price].sort().join(','));
@@ -84,7 +86,7 @@ export function filtersQuery(s) {
 }
 
 export const hasFacets = s => !!(s.price.length || s.cat.length || s.patio || s.rooftop || s.verified || s.saved);
-export const isDefault = s => s.view === 'all' && !hasFacets(s);
+export const isDefault = s => s.view === 'all' && !hasFacets(s) && !s.q;
 
 /** The moment the list is evaluated at: the planned slot, or real now. */
 export const momentOf = (s, now) => s.view === 'plan' ? { dow: s.day, minutes: s.time } : now;
@@ -92,9 +94,10 @@ export const planLabel = s => `${DAY_NAMES[s.day].slice(0, 3)} ${fmtTime(s.time)
 
 /**
  * item: { windows (effective HH windows), hours (opening hours), price, category,
- *         patio, rooftop, verified }. `saved` is device-local, so callers apply it.
+ *         patio, rooftop, verified, search (compiled, see search.js) }. `saved` is device-local, so callers apply it.
  */
 export function matches(item, s, now) {
+  if (s.q && !(item.search && scoreBar(item.search, parseQuery(s.q)).ok)) return false;
   if (s.price.length && !s.price.includes(+item.price)) return false;
   if (s.cat.length && !s.cat.includes(item.category)) return false;
   for (const f of FLAGS) if (s[f] && !item[f]) return false;
@@ -131,6 +134,7 @@ export function nextUp(items, moment) {
 
 /** Message for an empty result (shared by SSR and the client). */
 export function emptyText(s) {
+  if (s.q) return `No bars match “${s.q}”${isDefault({ ...s, q: '' }) ? '' : ' with these filters'}. Check the spelling, or try a venue, neighborhood, city or dish.`;
   if (s.view === 'plan') return `No happy hours match ${planLabel(s)}.`;
   if (s.view === 'now') return 'No confirmed happy hours right now.';
   if (s.view === 'open') return 'Nothing is open right now.';
