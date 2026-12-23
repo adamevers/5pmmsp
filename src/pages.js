@@ -1,9 +1,10 @@
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
-import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches } from './lib/html.js';
+import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
 import { hoodIntro, statLine } from './lib/hoods.js';
+import { parseQuery, byRelevance, searchStatus } from './lib/search.js';
 import {
   parseFilters, filtersQuery, hasFacets, isDefault, momentOf, planLabel, describe, nextUp, emptyText,
   VIEWS, VIEW_LABELS, DAY_KEYS, DAY_NAMES, TIME_CHOICES, timeParam, CATEGORIES,
@@ -36,7 +37,22 @@ const FACETS = [
   ['flag', [['patio', '☀ Patio'], ['rooftop', 'Rooftop'], ['verified', '◆ Verified']]],
 ];
 
-function filterControls(s, path, now) {
+// Labeled search field. It sits outside the filter form but belongs to it (form=...), so a
+// plain GET submit keeps every other filter and the page works with JS off.
+const clearSearchHref = (s, path) => path + filtersQuery({ ...s, q: '' });
+function searchBar(s, path, n) {
+  return `<div class="searchbar" role="search">
+  <label class="search-label" for="hh-q">Search venues, neighborhoods, cities or deals</label>
+  <div class="search-row">
+    <input id="hh-q" class="search-input" type="search" name="q" form="hh-filterform" value="${esc(s.q)}" maxlength="80" placeholder="Red Cow, North Loop, oysters…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-describedby="hh-q-status" data-q>
+    <button type="submit" form="hh-filterform" class="search-btn" data-apply>Search</button>
+    <a class="search-clear" href="${esc(clearSearchHref(s, path))}" data-q-clear${s.q ? '' : ' hidden'}>Clear search</a>
+  </div>
+  <p class="search-status" id="hh-q-status" data-search-status role="status"${s.q ? '' : ' hidden'}>${s.q ? esc(searchStatus(s.q, n)) : ''}</p>
+</div>`;
+}
+
+function filterControls(s, path, now, n) {
   const rail = VIEWS.map(v => {
     const href = path + filtersQuery({ ...s, view: v });
     return `<a href="${esc(href)}" data-st="${v}"${s.view === v ? ' aria-current="true"' : ''}>${VIEW_LABELS[v]}</a>`;
@@ -46,8 +62,9 @@ function filterControls(s, path, now) {
   const groups = FACETS.map(([key, opts]) => `<span class="fgroup">${opts.map(([v, label]) =>
     key === 'flag' ? check(v, '1', label, s[v])
       : check(key, v, label, key === 'price' ? s.price.includes(+v) : s.cat.includes(v))).join('')}</span>`).join('');
-  return `<nav class="status-rail" data-status-rail aria-label="Which happy hours to show">${rail}</nav>
-<form class="filterform" method="get" action="${esc(path)}" data-filterform>
+  return `${searchBar(s, path, n)}
+<nav class="status-rail" data-status-rail aria-label="Which happy hours to show">${rail}</nav>
+<form class="filterform" method="get" action="${esc(path)}" id="hh-filterform" data-filterform>
   <input type="hidden" name="view" value="${s.view}">
   <div class="timerow" data-timerow${s.view === 'plan' ? '' : ' hidden'}>
     <label for="hh-day">Day</label><select id="hh-day" name="day" data-hh-day>${DAY_OPTS(s.day)}</select>
@@ -71,13 +88,18 @@ function filterControls(s, path, now) {
 /** Controls + the empty-results block, given the bars that survived the filter. */
 function filterBlock(s, path, now, bars) {
   const visible = bars.filter(b => barMatches(b, s, now));
-  const up = visible.length ? null : nextUp(bars.map(b => ({ b, name: b.name, windows: schedule(b, now).windows })), momentOf(s, now));
+  const up = visible.length || s.q ? null : nextUp(bars.map(b => ({ b, name: b.name, windows: schedule(b, now).windows })), momentOf(s, now));
   const empty = `<div class="empty" data-empty${visible.length ? ' hidden' : ''}><p data-empty-text>${esc(emptyText(s))}</p>
   <p data-upcoming aria-live="polite">${up ? `Next up: <a ${keepAttrs('/bar/' + up.item.b.slug, filtersQuery(s))}>${esc(up.item.b.name)}</a> · ${DAY_NAMES[up.dow].slice(0, 3)} ${esc(fmtWindow(up.hh))}` : ''}</p>
-  <a class="reset" href="${esc(path)}" data-reset-empty>Clear all filters</a></div>`;
-  return { controls: filterControls(s, path, now), empty, count: visible.length };
+  <p class="empty-actions">
+    <a class="reset" href="${esc(clearSearchHref(s, path))}" data-q-clear${s.q ? '' : ' hidden'}>Clear search</a>
+    <a class="reset" href="${esc(path + filtersQuery({ ...parseFilters(''), q: s.q }))}" data-q-only${s.q && !isDefault({ ...s, q: '' }) ? '' : ' hidden'}>Clear filters, keep search</a>
+    <a class="reset" ${keepAttrs('/', filtersQuery(s))} data-q-all${s.q && path !== '/' ? '' : ' hidden'}>Search all bars</a>
+    <a class="reset" href="${esc(path)}" data-reset-empty>Clear all filters</a></p></div>`;
+  return { controls: filterControls(s, path, now, visible.length), empty, count: visible.length };
 }
 
+const sorted = (bars, state) => byRelevance(bars, parseQuery(state.q), barSearch);
 const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
 
 export async function home({ env, url }) {
@@ -87,10 +109,11 @@ export async function home({ env, url }) {
 
   // Show ALL bars — happy-hour-active first, then soonest upcoming, then the rest.
   const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
+  const q = parseQuery(state.q);
   const ranked = rankBars(bars.map(b => ({ b, name: b.name, windows: effectiveWindows(b) })), momentOf(state, now));
   const fb = filterBlock(state, '/', now, bars);
   const rail = ranked.length
-    ? ranked.map(x => barCard(x.b, now, { state, qs })).join('')
+    ? byRelevance(ranked.map(x => x.b), q, barSearch).map(b => barCard(b, now, { state, qs })).join('')
     : '<div class="empty">No bars on file yet.</div>';
 
   return html(layout({
@@ -160,7 +183,7 @@ ${hoodChips(choices, qs)}`,
 <div class="hoodline"><h2>${esc(name)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
 ${fb.controls}
-<div data-cards>${bars.map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
+<div data-cards>${sorted(bars, state).map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
 ${fb.empty}
 ${dayLinks()}
 <p class="hint">missing a bar? <a href="/submit" style="color:var(--filament)">add it</a></p>`,
@@ -207,7 +230,7 @@ export async function cityPage({ env, params, url }) {
 <p class="intro">${esc(intro)}</p>
 ${hoods.length ? hoodChips(hoods, qs) : ''}
 ${fb.controls}
-<div data-cards>${bars.map(b => barCard(b, now, { state, qs })).join('')}</div>
+<div data-cards>${sorted(bars, state).map(b => barCard(b, now, { state, qs })).join('')}</div>
 ${fb.empty}
 ${dayLinks()}`,
     jsonld: [
@@ -247,7 +270,7 @@ function listingPage({ title, desc, path, heading, intro, bars, now, state, qs }
 <div class="hoodline"><h2>${esc(heading)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
 ${fb.controls}
-<div data-cards>${bars.map(b => barCard(b, now, { state, qs })).join('')}</div>
+<div data-cards>${sorted(bars, state).map(b => barCard(b, now, { state, qs })).join('')}</div>
 ${fb.empty}
 ${dayLinks()}
 <p class="hint">missing a bar? <a href="/submit" style="color:var(--filament)">add it</a></p>`,
