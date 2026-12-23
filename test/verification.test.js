@@ -68,3 +68,16 @@ test('hours edits preserve checks, deal corrections retain history until explici
   assert.deepEqual(result.errors, []);
   assert.equal(dealCheck({ ...result.bar, hh: [{ ...hh, deals: '$6 taps' }] }).state, 'current');
 });
+
+test('to-close (-1) windows stay verifiable and one bad hours row keeps the rest', async () => {
+  assert.equal(check({ hh: [{ ...hh, end_min: -1 }] }).state, 'current');
+  assert.equal(check({ hh: [{ ...hh, end_min: -2 }] }).state, 'recheck');
+  const { allBarsWithHH } = await import('../src/lib/data.js');
+  const row = { id: 1, slug: 's', name: 'Tap', closed: 0, verified: 1, website: bar.website,
+    deal_source: bar.deal_source, last_verified: todayChicago(),
+    hours: JSON.stringify([{ dow_mask: 1, start_min: 600, end_min: -1 }, { dow_mask: 0, start_min: 1, end_min: 2 }]) };
+  const db = { prepare: q => ({ all: async () => ({ results: /bars/.test(q) ? [row] : [{ bar_id: 1, ...hh }] }) }) };
+  const [b] = await allBarsWithHH(db);
+  assert.equal(b.hours.length, 1);
+  assert.equal(b.check.state, 'current');
+});

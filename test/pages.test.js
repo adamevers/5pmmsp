@@ -292,7 +292,7 @@ test('cards, detail, share, counts and API use the same deal check', async () =>
   assert.match(await read('/friday'), /1 of these listings is verified/);
   for (const html of [home, await read('/bar/grain-belt-tap')]) {
     assert.match(html, /Verified HH/);
-    assert.match(html, /Hours<\/span>.*Unknown/);
+    assert.match(html, /Hours unknown/);
     assert.match(html, /href="https:\/\/example.com\/menu\?x=1&amp;y=2"/);
   }
   const detail = await read('/bar/lowertown-late');
@@ -302,4 +302,25 @@ test('cards, detail, share, counts and API use the same deal check', async () =>
   const { bars } = JSON.parse(await read('/api/bars.json'));
   assert.deepEqual(bars.map(b => [b.verified, b.check.state]),
     [[1, 'current'], [0, 'recheck'], [0, 'unknown']]);
+});
+
+test('header uses the approved tagline, not the retired one', () => {
+  const html = layout({ title: 't', desc: 'd', body: '' });
+  assert.match(html, /<p class="tag"><span>HAPPY HOURS<\/span> · <b>MPLS \+ ST PAUL<\/b><\/p>/);
+  assert.doesNotMatch(html, /lit up nightly/i);
+});
+
+test('wordmark plays the bulb sequence once, settles lit, and has a static reduced-motion version', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.wordmark \.l\{[^}]*\}/)[0];
+  assert.doesNotMatch(rule, /infinite/);
+  assert.match(rule, /\bboth\b|forwards/);
+  assert.match(css, /@keyframes bulb\{[^@]*100%\{opacity:1/);
+  assert.match(css, /prefers-reduced-motion: reduce\)\{\.wordmark \.l\{animation:none;opacity:1/);
+});
+
+test('roulette button keeps its accessible name', async () => {
+  const { html } = await body('/');
+  assert.match(html, /<button class="dice-fab" data-roulette aria-label="Bar roulette — jump to a random open bar"/);
 });

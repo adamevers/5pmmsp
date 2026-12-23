@@ -96,6 +96,7 @@ field notes):
 
 - `dow_mask` bit0=Mon … bit6=Sun. Mon–Fri=31, every day=127, Fri=16, Sat+Sun=96.
 - Times = minutes since midnight (3 PM=900, 6 PM=1080). Cross-midnight → `end_min < start_min`.
+- For a happy hour advertised as “to close”, set `end_min` to `-1`. Each service day uses its own regular hours. Keep explicit 2 AM ends at `120`.
 - `category`: `cocktail-bar` | `bar-restaurant` | `dive-bar` | `lounge`. Breweries/taprooms → `bar-restaurant`.
 - `hours` (regular open hours) is **optional** — a backfill pass fills it; omit it
   rather than guessing.

@@ -1,3 +1,4 @@
+import { TO_CLOSE } from '../../public/time.js';
 export const FRESH_DAYS = 90;
 const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' });
 export const todayChicago = () => calendar.format(new Date());
@@ -44,5 +45,5 @@ export function dealCheck(bar, today = todayChicago()) {
 export function validWindow(h) {
   return Number.isInteger(h?.dow_mask) && h.dow_mask > 0 && h.dow_mask <= 127 &&
     Number.isInteger(h.start_min) && h.start_min >= 0 && h.start_min < 1440 &&
-    Number.isInteger(h.end_min) && h.end_min >= 0 && h.end_min <= 1440 && h.start_min !== h.end_min;
+    Number.isInteger(h.end_min) && (h.end_min === TO_CLOSE || (h.end_min >= 0 && h.end_min <= 1440)) && h.start_min !== h.end_min;
 }

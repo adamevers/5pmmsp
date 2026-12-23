@@ -2,6 +2,7 @@ import { checkedDate, dealSource } from './verification.js';
 // Pure helpers for the /admin forms — parsing window-editor rows and bar
 // fields out of a FormData/URLSearchParams. No Workers APIs so node:test can
 // exercise them directly.
+import { TO_CLOSE } from './time.js';
 import { CITIES, HOODS, CATEGORIES } from './data.js';
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // bit 0=Mon
@@ -30,7 +31,7 @@ export function parseWindows(form, prefix, { deals = false } = {}) {
     let mask = 0;
     for (let b = 0; b < 7; b++) if (form.get(`${prefix}${i}d${b}`)) mask |= 1 << b;
     const s = minutesFromTime(form.get(`${prefix}${i}s`));
-    const rawE = minutesFromTime(form.get(`${prefix}${i}e`));
+    const rawE = deals && form.get(`${prefix}${i}close`) ? TO_CLOSE : minutesFromTime(form.get(`${prefix}${i}e`));
     const dl = deals ? String(form.get(`${prefix}${i}deals`) || '').trim() : null;
     if (!mask || s == null || rawE == null) continue;
     if (deals && !dl) continue;

@@ -223,6 +223,13 @@
       "source": "thrillist-brewery"
     },
     {
+      "name": "Kim's",
+      "reason": "closed",
+      "checked": "2026-12-22",
+      "note": "Uptown, 1432 W. 31st St. Closed August 30, 2024. https://twincities.eater.com/venue/101295/kim-s",
+      "source": "https://www.startribune.com/601128168"
+    },
+    {
       "name": "Kitty Cat Klub",
       "reason": "closed",
       "checked": "2026-08-19",

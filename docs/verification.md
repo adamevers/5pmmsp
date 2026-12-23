@@ -10,7 +10,7 @@ check. The Worker validates the fields and never fetches the page.
 `FRESH_DAYS` in `src/lib/verification.js` controls expiry. Day 90 counts, day
 91 needs recheck. The database flag records the claim. Only a current claim
 appears in Verified. A missing or invalid date cannot establish currency.
-Regular hours drive Open now independently. A permanent closure takes the
+Regular hours drive Open now independently; a "to close" window (end -1) is valid evidence. A permanent closure takes the
 venue off lists and suppresses open status on its archived page.
 
 ## Migration and rollback
@@ -41,7 +41,7 @@ and can show expired badges again. Avoid older seed/export tools during rollback
 201 flagged checks were from July or August. The December check lacked a
 recorded source too. No venue was reverified from the fixture.
 
-- `npm test` passed 66 tests.
+- `npm test` passed 83 tests after merging main (MSP-2, MSP-3, MSP-4).
 - Chromium at 375×850 and 1440×850 used local SQLite with one synthetic
   current deal and no regular hours for that venue. Verified showed one card.
   The page fit both widths and the source link was reachable on card and detail.

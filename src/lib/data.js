@@ -56,7 +56,7 @@ export const hoodName = slug => HOODS[slug] || slug;
 function parseHours(s) {
   try {
     const hours = JSON.parse(s);
-    return Array.isArray(hours) && hours.every(validWindow) ? hours : [];
+    return Array.isArray(hours) ? hours.filter(validWindow) : [];
   } catch { return []; }
 }
 
