@@ -1,6 +1,6 @@
 // SSR building blocks: escape, page layout, bar card.
 import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
-import { hoodName, CITIES, categoryName, priceLabel } from './data.js';
+import { placeLabel, CITIES, categoryName, priceLabel } from './data.js';
 
 export const esc = s => String(s ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -172,9 +172,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true } 
   const hhPills = pills || '<span class="hh-none">not on file</span>';
   const hoursRow = `<div class="kv"><span class="k">Hours</span><span class="v">${label} ${warning}</span></div>`;
   const deal = windows.length ? st.deal : shown[0]?.deals;
-  const loc = showHood
-    ? `${esc(hoodName(bar.neighborhood))} · ${esc(bar.city === 'st-paul' ? 'St Paul' : 'Minneapolis')}`
-    : esc(bar.city === 'st-paul' ? 'St Paul' : 'Minneapolis');
+  const loc = esc(showHood || !bar.neighborhood ? placeLabel(bar, ' · ') : cityName(bar.city));
   return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" ${attrs}>
   <div class="top"><h3>${title}</h3><div class="top-right">${dist ? '<span class="dist" data-dist hidden></span>' : ''}${favBtn(bar)}</div></div>
   <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>

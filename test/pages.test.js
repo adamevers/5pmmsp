@@ -276,6 +276,90 @@ test('layout loads our own analytics, not Simple Analytics', () => {
   assert.doesNotMatch(html, /simpleanalytics/);
 });
 
+function renderWith(rows) {
+  const db = fakeDB(rows.map((b, i) => ({ ...b, id: i + 1, hours: Array.isArray(b.hours) ? JSON.stringify(b.hours) : b.hours })), []);
+  return async path => {
+    const res = await worker.fetch(new Request('https://5pmmsp.com' + path), { ...env, DB: db }, {});
+    assert.equal(res.status, 200, path);
+    return res.text();
+  };
+}
+
+test('fixed home and browse split: 82 Minneapolis, 38 St Paul, 121 around the metro', async () => {
+  const batch = (city, neighborhood, n, state = 'MN') => Array.from({ length: n }, (_, i) =>
+    ({ city, neighborhood, state, slug: city + i, name: city + i }));
+  const render = renderWith([
+    ...batch('minneapolis', 'como', 82), ...batch('st-paul', 'como', 38),
+    ...batch('eagan', 'eagan', 120), ...batch('hudson', 'hudson', 1, 'WI'),
+  ]);
+  const home = await render('/');
+  const labels = [...home.matchAll(/<p class="loc">([^<]+)</g)].map(m => m[1]);
+  assert.equal(labels.length, 241);
+  for (const [label, n] of [['Como · Minneapolis', 82], ['Como · St Paul', 38], ['Eagan, MN', 120], ['Hudson, WI', 1]])
+    assert.equal(labels.filter(l => l === label).length, n, label);
+  const browse = await render('/neighborhoods');
+  assert.deepEqual([...browse.matchAll(/<small>(\d+) bars<\/small>/g)].map(m => +m[1]), [241, 82, 38, 121]);
+  for (const [city, label] of [['eagan', 'Eagan, MN'], ['hudson', 'Hudson, WI']]) {
+    const detail = await render('/bar/' + city + '0');
+    assert.ok(detail.includes(`<p class="loc">${label}</p>`));
+    assert.ok(detail.includes(`Happy hour at ${city}0 (${label})`));
+    assert.ok(detail.includes(`href="/${city}">${label}</a>`));
+    assert.doesNotMatch(detail, /Eagan · Eagan|Hudson · Hudson/);
+    assert.ok(!(await render('/' + city)).includes('class="hood"'));
+  }
+});
+
+test('legacy Como chooser, scoped pages, links, metadata and sharing agree', async () => {
+  const render = renderWith(BARS.slice(0, 2).map(b => ({ ...b, neighborhood: 'como' })));
+  const chooser = await render('/como');
+  const xml = await render('/sitemap.xml');
+  assert.match(chooser, /canonical" href="https:\/\/5pmmsp.com\/como"/);
+  for (const [bar, city, other] of [[BARS[0], 'Minneapolis', BARS[1]], [BARS[1], 'St Paul', BARS[0]]]) {
+    const path = '/como-' + bar.city;
+    const url = 'https://5pmmsp.com' + path;
+    for (const page of [chooser, await render('/neighborhoods'), await render('/' + bar.city)])
+      assert.ok(page.includes(`href="${path}">Como, ${city}`));
+    assert.equal(xml.split(`<loc>${url}</loc>`).length, 2);
+    const hood = await render(path);
+    assert.ok(hood.includes(`<title>Como happy hours — ${city}`));
+    assert.ok(hood.includes(`canonical" href="${url}"`));
+    assert.ok(hood.includes(`og:url" content="${url}"`));
+    assert.ok(hood.includes(`/og/hood${path}.png`));
+    assert.ok(hood.includes(bar.slug) && !hood.includes(other.slug));
+    const detail = await render('/bar/' + bar.slug);
+    assert.ok(detail.includes(`href="${path}">Como</a>`));
+    assert.ok(detail.includes(`"item":"${url}"`));
+    assert.ok(detail.includes(`Happy hour at ${bar.name} (Como, ${city})`));
+  }
+});
+
+test('seed browse destinations partition all open venue slugs exactly once', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { bars } = JSON.parse(readFileSync(new URL('../seed/bars.json', import.meta.url)));
+  const render = renderWith(bars);
+  const open = bars.filter(b => !b.closed);
+  const browse = await render('/neighborhoods');
+  const actual = [];
+  for (const [, path, count] of browse.matchAll(/class="hood" href="([^"]+)">[^<]+<small>(\d+)</g)) {
+    const page = await render(path);
+    const slugs = [...page.matchAll(/<article [^>]*data-slug="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(slugs.length, +count, path);
+    actual.push(...slugs);
+  }
+  assert.equal(new Set(actual).size, actual.length);
+  assert.deepEqual(actual.sort(), open.map(b => b.slug).sort());
+  const api = JSON.parse(await render('/api/bars.json'));
+  assert.deepEqual(api.bars.map(b => b.slug).sort(), actual);
+  for (const b of api.bars) {
+    const row = open.find(r => r.slug === b.slug);
+    assert.equal(b.city, row.city);
+    assert.equal(b.state, row.state);
+    assert.equal(b.metro, 'twin-cities');
+    if (row.city === row.neighborhood) assert.equal(b.hood, null);
+    if (row.neighborhood === 'como') assert.equal(b.hood, 'como-' + row.city);
+  }
+});
+
 test('header uses the approved tagline, not the retired one', () => {
   const html = layout({ title: 't', desc: 'd', body: '' });
   assert.match(html, /<p class="tag"><span>HAPPY HOURS<\/span> · <b>MPLS \+ ST PAUL<\/b><\/p>/);

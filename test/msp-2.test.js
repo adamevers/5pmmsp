@@ -8,7 +8,7 @@ import worker from '../src/worker.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
-  for (const migration of ['0001_init', '0003_hours', '0007_closed', '0009_fav_counts']) {
+  for (const migration of ['0001_init', '0003_hours', '0005_state_zip', '0007_closed', '0009_fav_counts']) {
     db.exec(readFileSync(new URL('../migrations/' + migration + '.sql', import.meta.url), 'utf8'));
   }
   for (const { slug, before, windows } of [...changes, { slug: 'centro-other', before: {} }]) {
