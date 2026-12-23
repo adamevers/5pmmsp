@@ -199,7 +199,10 @@ import {
   function commit(next, { push = true } = {}) {
     state = { ...next, invalid: [] };
     if (state.view === 'plan') lastPlan = { day: state.day, time: state.time };
-    const url = new URL(location.href);
+    // Rebuilt from scratch: only filter state (plus the signup note) survives, so a
+    // stray lat/lng/ID in an inbound link is dropped, not carried along.
+    const url = new URL(location.pathname, location.origin);
+    if (new URLSearchParams(location.search).has('subscribed')) url.searchParams.set('subscribed', '1');
     writeFilters(url.searchParams, state);
     const target = url.pathname + url.search;
     if (target !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', target);
@@ -216,7 +219,7 @@ import {
     form.addEventListener('change', () => {
       const next = fromForm();
       next.view = state.view;
-      commit(next, { push: false });
+      commit(next);
     });
     rail?.addEventListener('click', e => {
       const a = e.target.closest('a[data-st]');
