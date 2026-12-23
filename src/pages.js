@@ -1,12 +1,12 @@
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
-import { layout, barCard, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate } from './lib/html.js';
+import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
-import { nowInChicago, isActive, nextStart, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
+import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
 import { hoodIntro, statLine } from './lib/hoods.js';
 
 const html = body => new Response(body, {
-  headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=120' },
+  headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
 });
 
 const hoodChips = hoods => `<div class="hoods">${hoods.map(h =>
@@ -19,7 +19,7 @@ const clock = now => {
 };
 
 // Status rail (single-select: when?) + HH-time picker + pill shelf (multi: what kind?)
-const TIME_OPTS = [660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200, 1260, 1320, 1380, 0]
+const TIME_OPTS = [660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200, 1260, 1320, 1380, 0, 60]
   .map(m => {
     const h24 = Math.floor(m / 60) % 24, h = h24 % 12 || 12, ap = h24 < 12 ? 'AM' : 'PM';
     return `<option value="${m}"${m === 1020 ? ' selected' : ''}>${h}:00 ${ap}</option>`;
@@ -56,7 +56,8 @@ const FILTERS = `<div class="status-rail" data-status-rail>
     <button aria-pressed="false" data-f="verified">◆ Verified</button>
     <button aria-pressed="false" data-f="saved">♥ Saved</button>
   </span>
-</div>`;
+</div>
+<p class="hint" data-upcoming aria-live="polite" hidden></p>`;
 
 export async function home({ env, url }) {
   const subscribed = url.searchParams.get('subscribed');
@@ -64,12 +65,7 @@ export async function home({ env, url }) {
   const bars = await allBarsWithHH(env.DB);
 
   // Show ALL bars — happy-hour-active first, then soonest upcoming, then the rest.
-  const ranked = bars
-    .map(b => ({ b, active: b.hh.some(h => isActive(h, now)), n: nextStart(b.hh, now) }))
-    .sort((a, z) =>
-      (Number(z.active) - Number(a.active)) ||
-      ((a.n ? a.n.inMinutes : Infinity) - (z.n ? z.n.inMinutes : Infinity)) ||
-      a.b.name.localeCompare(z.b.name));
+  const ranked = rankBars(bars.map(b => ({ b, name: b.name, windows: effectiveWindows(b) })), now);
   const rail = ranked.length
     ? ranked.map(x => barCard(x.b, now)).join('')
     : '<div class="empty">No bars on file yet.</div>';
@@ -88,7 +84,7 @@ ${subscribed ? '<div class="ok-note">You\'re on the list. New deals + new bars, 
 <p class="hint">location stays on your phone — we never see it</p>
 <div class="countline"><b data-count>${bars.length} bars</b><i></i><span data-clock>${clock(now)}</span></div>
 ${FILTERS}
-<div data-cards>${rail}</div>
+<div data-cards data-ranked>${rail}</div>
 <p class="hint" style="margin-top:20px"><a href="/neighborhoods" style="color:var(--filament)">Browse all neighborhoods →</a></p>
 <button class="dice-fab" data-roulette aria-label="Bar roulette — jump to a random open bar" title="Bar roulette">🎲</button>`,
     jsonld: {
@@ -227,6 +223,10 @@ ${dayLinks()}
   }));
 }
 
+function browseWindows(bar) {
+  return openingHours(bar).length ? effectiveWindows(bar) : bar.hh;
+}
+
 export async function dayPage({ env, params }) {
   const day = DAYS.find(d => d.slug === params.day);
   if (!day) return null;
@@ -234,7 +234,7 @@ export async function dayPage({ env, params }) {
   // A window belongs to the day it STARTS on, which is what "Friday happy
   // hour" means to a person even when the window runs past midnight.
   const matched = (await allBarsWithHH(env.DB))
-    .map(b => ({ b, ws: (b.hh || []).filter(h => hasDow(h.dow_mask, day.dow)) }))
+    .map(b => ({ b, ws: browseWindows(b).filter(h => hasDow(h.dow_mask, day.dow)) }))
     .filter(x => x.ws.length)
     .sort((a, z) =>
       Math.min(...a.ws.map(w => w.start_min)) - Math.min(...z.ws.map(w => w.start_min)) ||
@@ -264,7 +264,7 @@ export async function lateNightPage({ env }) {
     .map(b => ({
       b,
       // Starts at 9 PM or later, or runs past midnight (end <= start).
-      ws: (b.hh || []).filter(h => h.start_min >= LATE_START || h.end_min <= h.start_min),
+      ws: browseWindows(b).filter(h => h.start_min >= LATE_START || (h.end_min >= 0 && h.end_min <= h.start_min)),
     }))
     .filter(x => x.ws.length)
     .sort((a, z) =>
@@ -415,18 +415,14 @@ export async function barPage({ env, params, url, ctx }) {
   const infoBtn = bar.verified && bar.last_verified
     ? `<button class="info" data-info="Last verified ${lv}" aria-label="Last verified ${lv}" title="Last verified ${lv}">${icon('info')}</button>`
     : '';
-  const hhItems = bar.hh.length
-    ? bar.hh.map(h => `<span class="hh-pill${isActive(h, now) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('')
-    : '<span class="hh-none">Not on file yet — report it below.</span>';
-
-  // ── Hours row (venue open/closed): only when regular hours are on file ──
-  const hasHours = bar.hours && bar.hours.length;
-  const openNow = hasHours && bar.hours.some(h => isActive(h, now));
+  const { shown, attrs, pills, warning, label } = schedule(bar, now);
+  const hhItems = pills || '<span class="hh-none">Not on file yet — report it below.</span>';
+  const hasHours = label !== '';
   const hoursSection = hasHours ? `
   <div class="hrow hrow--div">
     <span class="hrow-k">Hours</span>
     <button class="hrow-toggle" data-hh-toggle aria-expanded="false" aria-controls="reg-hours">
-      <span class="${openNow ? 'is-open' : 'is-closed'}">${openNow ? 'Open' : 'Closed'}</span>
+      ${label}
       <span class="hh-arrow" aria-hidden="true">▲</span>
     </button>
   </div>
@@ -436,17 +432,17 @@ export async function barPage({ env, params, url, ctx }) {
   const foodRow = bar.food ? `<div class="hrow hrow--div"><span class="hrow-k">Food</span><div class="hrow-v hrow-plain">${esc(bar.food)}</div></div>` : '';
   const seatingRow = bar.seating ? `<div class="hrow hrow--div"><span class="hrow-k">Seating</span><div class="hrow-v hrow-plain">${esc(bar.seating)}</div></div>` : '';
 
-  const hoursPanel = `<div class="hours-panel">
+  const hoursPanel = `<div class="hours-panel" ${attrs}>
   <div class="hrow">
     <span class="hrow-k">Happy Hr</span>
-    <div class="hrow-v">${hhItems}${infoBtn}</div>
+    <div class="hrow-v">${hhItems}${infoBtn} ${warning}</div>
   </div>${hoursSection}${foodRow}${seatingRow}
 </div>`;
 
   // The actual deals as quote lines under the panel.
-  const dealQuotes = bar.hh.filter(h => h.deals)
-    .map(h => `<p class="deal-quote">“${esc(h.deals)}”</p>`).join('');
-  const dealLine = (bar.hh.find(h => h.deals) || {}).deals;
+  const dealQuotes = shown.filter(h => h.deals)
+    .map(h => `<p class="deal-quote">${fmtDows(h.dow_mask)} ${fmtWindow(h)} · “${esc(h.deals)}”</p>`).join('');
+  const dealLine = shown[0]?.deals;
   // Share text only: swap unambiguous food/drink words for emojis — texts read
   // tighter and iMessage previews cut off later. The page keeps the real words.
   const EMOJIFY = [
@@ -472,8 +468,8 @@ export async function barPage({ env, params, url, ctx }) {
     + `?utm_source=share&utm_medium=text&utm_campaign=bar_share&s=${shareId}`;
   const shareText = [
     `Happy hour at ${bar.name} (${placeLabel(bar)})`,
-    ...bar.hh.map(h => `${fmtDows(h.dow_mask)}: ${fmtWindow(h)}`),
-    dealLine && `“${emojify(dealLine)}”`,
+    warning,
+    ...shown.map(h => `${fmtDows(h.dow_mask)}: ${fmtWindow(h)}${h.deals ? ' · ' + emojify(h.deals) : ''}`),
     fullAddr,
   ].filter(Boolean).join('\n') + `\n\n${shareUrl}`;
   const dirQ = encodeURIComponent(fullAddr
@@ -481,11 +477,12 @@ export async function barPage({ env, params, url, ctx }) {
     : `${bar.name}, ${cityName(bar.city)} ${bar.state || 'MN'}`);
   // Meta description: lead with the actual window + deal, which is what the
   // search result is being clicked for. Trimmed to a sane SERP length.
-  const windowSummary = bar.hh.length
-    ? `${fmtDows(bar.hh[0].dow_mask)} ${fmtWindow(bar.hh[0])}`
+  const windowSummary = shown.length
+    ? `${fmtDows(shown[0].dow_mask)} ${fmtWindow(shown[0])}`
     : '';
   const metaDesc = [
     `${bar.name} happy hour in ${placeLabel(bar)}.`,
+    warning,
     windowSummary && `${windowSummary}.`,
     dealLine,
   ].filter(Boolean).join(' ').slice(0, 200);
