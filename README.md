@@ -38,6 +38,8 @@ Remote DB: same two d1 commands with `--remote`.
 with a dated, venue-specific source. See [deal checks](docs/verification.md) for expiry and migration, [venue checks](docs/venue-checks.md) for the (inactive) scheduled re-check job, and
 [offer filters](docs/msp-12.md) for how deal copy becomes food/drink/price facets.
 
+[Sharing](docs/msp-14.md): list and bar share links, previews and what they leave out.
+
 On-device suggestions (off until `SUGGESTIONS=on`): see [suggestions](docs/msp-19.md).
 
 Owner listing-access requests (off until `OWNER_CLAIMS=on`): see [owner claims](docs/owner-claims.md).

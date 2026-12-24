@@ -7,6 +7,7 @@ import {
   offerSupport, nextUp, emptyText, DAY_KEYS, timeParam, planLabel,
 } from './filters.js';
 import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './search.js';
+import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, copyText } from './share.js';
 
 (() => {
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -552,22 +553,89 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
   };
   openFromHash();
   window.addEventListener('hashchange', openFromHash);
-  // On listings, Share uses the native sheet when there is one (plain bar URL, no filters or location).
-  document.addEventListener('click', e => {
+  // On listings, Share uses the native sheet when there is one. The link carries the day/time being
+  // looked at (never filters like search or saved bars, never location).
+  document.addEventListener('click', async e => {
     const a = e.target.closest('a[data-share]');
     if (!a || !navigator.share || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
-    navigator.share({ title: a.dataset.title, url: new URL(a.dataset.keep, location.origin).href }).catch(() => {});
+    const hh = schedules.get(a.closest('[data-hh]'))?.hh || [];
+    const q = barShareQuery(state, barShareMoment(state, hh, chicagoNow()));
+    const url = new URL(a.dataset.keep + q, location.origin).href;
+    // Dismissing the sheet is fine; any other failure falls back to the bar page's share box.
+    if (await nativeShare(navigator, { title: a.dataset.title, url }) === 'failed') location.href = a.href;
   });
 
+  // Copy + status, shared by the bar and list share boxes. Never throws; a refused clipboard leaves
+  // the text selected and says how to copy it by hand.
+  const copyFrom = async (field, text, statusEl, btn, label) => {
+    const r = await copyText(text, {
+      clipboard: navigator.clipboard,
+      select: () => { field.focus(); field.select(); field.setSelectionRange?.(0, text.length); },
+      exec: c => document.execCommand(c),
+    });
+    if (statusEl) statusEl.textContent = r === 'copied' ? 'Link copied.' : 'Copy was blocked. The link is selected: press Ctrl/Cmd+C, or touch and hold to copy.';
+    if (r === 'copied' && btn) { btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = label; }, 1800); }
+  };
+  const nativeNote = (r, statusEl) => {
+    if (!statusEl) return;
+    statusEl.textContent = r === 'cancelled' ? '' : r === 'failed' || r === 'unsupported' ? 'Sharing is not available here. Use Copy.' : 'Shared.';
+  };
+
   const copyBtn = document.querySelector('[data-copy-share]');
-  if (copyBtn) copyBtn.addEventListener('click', async () => {
-    const text = document.getElementById('share-text')?.value || '';
-    try { await navigator.clipboard.writeText(text); }
-    catch { const t = document.getElementById('share-text'); t.select(); document.execCommand('copy'); }
-    copyBtn.textContent = 'Copied ✓';
-    setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
-  });
+  if (copyBtn) {
+    const field = document.getElementById('share-text');
+    const status = document.querySelector('[data-copy-status]');
+    copyBtn.addEventListener('click', () => copyFrom(field, field?.value || '', status, copyBtn, 'Copy'));
+    const nat = document.querySelector('[data-share-native]');
+    if (nat && navigator.share) {
+      nat.hidden = false;
+      nat.addEventListener('click', async () => {
+        const text = field?.value || '';
+        const url = (text.match(/https:\/\/\S+$/) || [''])[0];
+        nativeNote(await nativeShare(navigator, { title: document.querySelector('h1')?.textContent.trim(), text: text.replace(url, '').trim(), url }), status);
+      });
+    }
+  }
+
+  // ---------- share this list ----------
+  const lsDialog = document.querySelector('[data-list-share]');
+  const lsOpen = document.querySelector('[data-share-list]');
+  if (lsDialog && lsOpen) {
+    lsOpen.hidden = false;
+    const $ = sel => lsDialog.querySelector(sel);
+    const urlField = $('[data-ls-url]'), qBox = $('[data-ls-q]'), status = $('[data-ls-status]'), nat = $('[data-ls-native]');
+    let preview;
+    const paint = () => {
+      const now = chicagoNow();
+      const includeQ = !state.q || qBox.checked;
+      preview = listPreview(lsOpen.dataset.area, { ...state, q: includeQ ? state.q : '' }, now, { count: document.querySelectorAll('[data-cards] .card:not([hidden])').length });
+      $('[data-ls-title]').textContent = preview.title;
+      $('[data-ls-facts]').textContent = [...preview.facts, 'Chicago time'].join(' · ');
+      const notes = $('[data-ls-notes]');
+      notes.replaceChildren(...preview.notes.map(n => Object.assign(document.createElement('li'), { textContent: n })));
+      urlField.value = listShareUrl(location.pathname, state, now, { includeQ });
+      status.textContent = '';
+    };
+    lsOpen.addEventListener('click', () => {
+      // Search is only shared when the box says so: it defaults on because the list on screen depends on it.
+      $('[data-ls-qrow]').hidden = !state.q;
+      $('[data-ls-qtext]').textContent = state.q ? `“${state.q}”` : '';
+      qBox.checked = true;
+      paint();
+      if (!lsDialog.open) lsDialog.showModal();
+    });
+    qBox.addEventListener('change', paint);
+    $('[data-ls-close]').addEventListener('click', () => lsDialog.close());
+    lsDialog.addEventListener('click', e => { if (e.target === lsDialog) lsDialog.close(); });
+    $('[data-ls-copy]').addEventListener('click', e => copyFrom(urlField, urlField.value, status, e.currentTarget, 'Copy link'));
+    if (navigator.share) {
+      nat.hidden = false;
+      nat.addEventListener('click', async () => {
+        nativeNote(await nativeShare(navigator, { title: preview.title, text: [...preview.facts, 'Chicago time'].join(' · '), url: urlField.value }), status);
+      });
+    }
+  }
 
   // ---------- collapsible hours toggle (bar detail page) ----------
   document.querySelectorAll('[data-hh-toggle]').forEach(toggle => {
