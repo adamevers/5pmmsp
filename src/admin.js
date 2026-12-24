@@ -7,6 +7,7 @@ import { esc, checkLabel } from './lib/html.js';
 import { CITIES, HOODS, CATEGORIES, location, placeLabel, barBySlug, allBarsWithHH } from './lib/data.js';
 import { isAdmin, tokenOk, sessionCookie, clearCookie, sameOrigin } from './lib/auth.js';
 import { DAYS, timeFromMinutes, parseWindows, barFromForm, fmtPhone } from './lib/adminform.js';
+import { parseOffers, reviewReasons, priceText, ADMIN_TAGS } from './lib/offers.js';
 import { webUrl } from './lib/verification.js';
 import { registerClaimAdmin } from './adminclaims.js';
 import { queueMetrics, setPaused, mode as checkMode } from './lib/venuecheck.js';
@@ -201,7 +202,7 @@ ${pending.length ? pending.map(x => submissionCard(x, evidence.filter(e => e.sub
 ${found.map(b => `<div class="card"><a href="/admin/bar/${esc(b.slug)}"><b>${esc(b.name)}</b></a>
  <span class="meta">· ${esc(placeLabel(b))}</span></div>`).join('')}
 ${q && !found.length ? '<p class="meta">No matches.</p>' : ''}
-<p><a class="btn" href="/admin/new">+ Add a bar</a></p>
+<p><a class="btn" href="/admin/new">+ Add a bar</a> <a class="btn" href="/admin/offers">Review offer tags</a></p>
 
 <h2>Most shared (30d)</h2>
 ${shared.length ? `<ul class="log">${shared.map(s =>
@@ -267,8 +268,28 @@ function windowRows(prefix, windows, withDeals) {
     `<label><input type="checkbox" name="${prefix}${i}d${b}"${w && (w.dow_mask >> b) & 1 ? ' checked' : ''}>${d}</label>`).join('')}</div>
 <div class="times"><input type="time" name="${prefix}${i}s" value="${w ? timeFromMinutes(w.start_min) : ''}">
 <span>to</span><input type="time" name="${prefix}${i}e" value="${w && w.end_min !== TO_CLOSE ? timeFromMinutes(w.end_min) : ''}"></div>
-${withDeals ? `<label><input type="checkbox" name="${prefix}${i}close"${w?.end_min === TO_CLOSE ? ' checked' : ''}> To close</label><input class="deals" name="${prefix}${i}deals" placeholder="deals, e.g. $5 taps" value="${w ? esc(w.deals) : ''}">` : ''}
+${withDeals ? `<label><input type="checkbox" name="${prefix}${i}close"${w?.end_min === TO_CLOSE ? ' checked' : ''}> To close</label><input class="deals" name="${prefix}${i}deals" placeholder="deals, e.g. $5 taps" value="${w ? esc(w.deals) : ''}">
+<label class="tags-l">Offer tags (optional: ${ADMIN_TAGS.join(', ')})</label><input class="deals" name="${prefix}${i}tags" placeholder="e.g. beer, na" value="${esc(w?.offer_tags || '')}">${w ? offerSummary(w) : ''}` : ''}
 </fieldset>`).join('');
+}
+
+/** What the filters will read from this window's copy, so an admin can spot a wrong tag. */
+function offerSummary(w) {
+  const offers = parseOffers(w.deals, w.offer_tags);
+  const reasons = reviewReasons(w.deals, w.offer_tags);
+  return `<p class="meta">${offers.length ? offers.map(o =>
+    `<code>${esc(o.kinds.join('+') || '?')}</code> ${esc(priceText(o))}: ${esc(o.text.slice(0, 60))}`).join('<br>')
+    : 'No offers recognised.'}${reasons.map(r => `<br><b>Review:</b> ${esc(r)}`).join('')}</p>`;
+}
+
+async function offersPage({ env }) {
+  const rows = (await allBarsWithHH(env.DB)).flatMap(b => b.hh.map(h => ({ b, h, reasons: reviewReasons(h.deals, h.offer_tags) })))
+    .filter(r => r.reasons.length);
+  return page('Offer tags', `${topBar('offer tags')}
+<p class="meta">Windows whose copy the offer filters could not classify with confidence. Open the bar and set Offer tags on the window.
+Deal text and sources are never changed here. ${rows.length} to review.</p>
+${rows.map(({ b, h, reasons }) => `<div class="card"><a href="/admin/bar/${esc(b.slug)}"><b>${esc(b.name)}</b></a>
+<span class="meta">· ${esc(placeLabel(b))}</span><p>${esc(h.deals)}</p><p class="meta">${reasons.map(esc).join('; ')}</p></div>`).join('') || '<p class="meta">Nothing to review 🍻</p>'}`);
 }
 
 async function subContext(db, url) {
@@ -351,8 +372,8 @@ function barBinds(bar, hoursArr) {
 async function replaceHH(db, barId, windows) {
   await db.prepare('DELETE FROM happy_hours WHERE bar_id = ?').bind(barId).run();
   for (const w of windows)
-    await db.prepare('INSERT INTO happy_hours (bar_id, dow_mask, start_min, end_min, deals) VALUES (?, ?, ?, ?, ?)')
-      .bind(barId, w.dow_mask, w.start_min, w.end_min, w.deals).run();
+    await db.prepare('INSERT INTO happy_hours (bar_id, dow_mask, start_min, end_min, deals, offer_tags) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(barId, w.dow_mask, w.start_min, w.end_min, w.deals, w.offer_tags ?? null).run();
 }
 
 async function editBarPage({ env, params, url }) {
@@ -456,6 +477,7 @@ export function registerAdmin(router) {
   router.get('/admin/new', guard(newBarPage));
   router.post('/admin/new', guardPost(createBar));
   router.get('/admin/subscribers', guard(subscribersPage));
+  router.get('/admin/offers', guard(offersPage));
   router.get('/admin/checks', guard(checksPage));
   router.post('/admin/checks/pause', guardPost(setChecksPause));
   router.get('/admin/bar/:slug', guard(editBarPage));

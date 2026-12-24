@@ -243,8 +243,10 @@ header .tag b{color:var(--enamel);font-weight:500}
 .filters-wrap[open]>.filters-btn{border-color:var(--filament);color:var(--filament)}
 .filters-wrap[open]>.filters-btn::after{transform:rotate(180deg)}
 .filters{display:flex;gap:8px 10px;flex-wrap:wrap;margin:8px 0 4px}
-.fgroup{display:inline-flex;gap:6px;flex-wrap:wrap;margin-right:8px}
+.fgroup{display:flex;gap:6px;flex-wrap:wrap;margin-right:8px;align-items:center}
 .fgroup:last-child{margin-right:0}
+.fgroup-k{flex:1 1 100%;font:500 10px/1 "IBM Plex Mono";letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fchip{position:relative;display:inline-block}
 .fchip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 .fchip span{display:inline-block;font:600 11px/1 "IBM Plex Mono";letter-spacing:.06em;text-transform:uppercase;
@@ -436,7 +438,7 @@ footer{margin-top:36px;border-top:1px solid #24334F;padding-top:20px}
       color:var(--filament);padding:12px 6px}
 .search-status{font:500 13px/1.4 "IBM Plex Mono";color:var(--enamel);margin-top:8px}
 .empty-actions{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:10px}
-.card .deal--match{background:rgba(46,107,79,.12);border-left-color:var(--brew-green)}
+.card .deal--match,.card .deal--offer{background:rgba(46,107,79,.12);border-left-color:var(--brew-green)}
 
 /* Owner claims (MSP-17) */
 .plain-list{margin:6px 0 0;padding-left:18px;font:400 14px/1.5 Archivo}

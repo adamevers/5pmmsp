@@ -51,7 +51,7 @@ export function seedBars(db) {
       VALUES (?,?,'minneapolis','uptown',45,-93,?,1,?,?,?)`)
       .run(b.slug, b.slug, `https://${b.slug}.example.com`, b.last_verified,
         `https://${b.slug}.example.com/happy-hour`, b.hours ?? null);
-    db.prepare('INSERT INTO happy_hours VALUES (NULL,?,?,?,?,?)').run(lastInsertRowid, ...(b.hh?.[0] ?? WEEKDAY_3_6));
+    db.prepare('INSERT INTO happy_hours (bar_id, dow_mask, start_min, end_min, deals) VALUES (?,?,?,?,?)').run(lastInsertRowid, ...(b.hh?.[0] ?? WEEKDAY_3_6));
   }
   const id = slug => db.prepare('SELECT id FROM bars WHERE slug = ?').get(slug).id;
   const report = (slug, detail) => db.prepare("INSERT INTO submissions (kind, bar_id, payload, created_at) VALUES ('report', ?, ?, '2026-12-20 12:00:00')")

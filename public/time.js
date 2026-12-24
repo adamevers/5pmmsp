@@ -140,6 +140,7 @@ export function effectiveWindows(bar) {
         const key = start + '/' + end;
         if (!grouped.has(key)) grouped.set(key, {
           dow_mask: 0, start_min: start, end_min: end > 1440 ? end - 1440 : end, deals: deal.deals,
+          ...(deal.offer_tags ? { offer_tags: deal.offer_tags } : {}),
         });
         grouped.get(key).dow_mask |= 1 << day;
       }

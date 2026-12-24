@@ -2,7 +2,7 @@
 import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
 import { placeLabel, CITIES, HOODS, categoryName, priceLabel } from './data.js';
 import { dealCheck } from './verification.js';
-import { describe, matches, momentOf } from './filters.js';
+import { describe, matches, momentOf, hasOfferFacet, offerSupport } from './filters.js';
 import { compile, placeTerms, scoreBar, parseQuery } from './search.js';
 
 /** `main — 5PM MSP`, dropping the brand when that would run past a SERP-friendly length. */
@@ -118,7 +118,9 @@ export function schedule(bar, now, moment = now) {
   const shown = windows.length ? windows : bar.hh;
   const warning = bar.closed ? 'Permanently closed' : !hours.length ? 'Hours unknown'
     : !windows.length && bar.hh.length ? 'Check happy hour times' : '';
-  const attrs = `data-hh="${esc(JSON.stringify(windows))}" data-hours="${esc(JSON.stringify(hours))}"`;
+  // Bars with no known opening hours have no effective windows; offer filters read the raw ones.
+  const raw = windows.length ? '' : ` data-raw="${esc(JSON.stringify(bar.hh.map(({ dow_mask, start_min, end_min, deals, offer_tags }) => ({ dow_mask, start_min, end_min, deals, ...(offer_tags ? { offer_tags } : {}) }))))}"`;
+  const attrs = `data-hh="${esc(JSON.stringify(windows))}" data-hours="${esc(JSON.stringify(hours))}"${raw}`;
   const pills = shown.map(h =>
     `<span class="hh-pill${windows.length && isActive(h, moment) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('');
   const open = hours.some(h => isActive(h, now));
@@ -147,9 +149,11 @@ export const barSearch = bar => {
 };
 
 /** Does this bar belong in the list for the current filter state? (`saved` is client-only.) */
+const offerItem = bar => ({ windows: effectiveWindows(bar), offerWindows: bar.hh });
 export const barMatches = (bar, state, now) => matches({
   windows: effectiveWindows(bar), hours: openingHours(bar), price: bar.price,
   category: bar.category, patio: bar.patio, rooftop: bar.rooftop, verified: isCurrent(bar),
+  offerWindows: bar.hh,
   search: state.q ? barSearch(bar) : null,
 }, state, now);
 
@@ -205,7 +209,7 @@ export function priceMarks(n) {
   if (!(n >= 1 && n <= 4)) return '';
   let s = '';
   for (let i = 1; i <= 4; i++) s += `<span class="${i <= n ? 'on' : 'off'}">$</span>`;
-  return `<span class="price" role="img" aria-label="Price tier ${n} of 4"><span aria-hidden="true">${s}</span></span>`;
+  return `<span class="price" role="img" aria-label="Venue price ${n} of 4" title="Venue price tier, not the deal price"><span aria-hidden="true">${s}</span></span>`;
 }
 
 /** Patio / rooftop / skyway flags as outline pills (same as the other chips). */
@@ -244,6 +248,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
     : !windows.length ? '<span class="hh-none">Times not on file</span>' : '';
   const more = shown.length > 1 ? `<span class="more">+${shown.length - 1} more on details</span>` : '';
   const deal = windows.length ? st.deal : shown[0]?.deals;
+  const support = state && hasOfferFacet(state) && !hidden ? offerSupport(offerItem(bar, now), state, now) : [];
   const dealHit = state?.q ? scoreBar(barSearch(bar), parseQuery(state.q)).deal : null;
   const dealText = dealHit && dealHit !== deal ? dealHit : '';   // never repeat the deal line
   const check = checkOf(bar);
@@ -264,6 +269,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
   <div class="where"><p class="loc">${loc}</p>${dist ? '<span class="dist" data-dist hidden></span>' : ''}</div>
   <p class="when"><span class="${st.cls}" data-status>${esc(st.text)}</span>${adv}${more}</p>
   <p class="deal" data-deal${deal ? '' : ' hidden'}>${esc(deal)}</p>
+  <p class="deal deal--offer" data-offer-match${support.length ? '' : ' hidden'}>${support.length ? 'Offer match: ' + esc(support.join(' · ')) : ''}</p>
   <p class="deal deal--match" data-deal-match${dealText ? '' : ' hidden'}>${dealText ? 'Deal match: ' + esc(dealText) : ''}</p>
   <div class="meta">${meta}</div>
   ${checkDetails(bar)}

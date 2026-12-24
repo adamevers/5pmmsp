@@ -38,7 +38,7 @@ test('full schedules, seating and food stay off the card', () => {
 test('price tier is announced once, as the real tier', () => {
   const html = priceMarks(3);
   assert.equal([...html.matchAll(/aria-label=/g)].length, 1);
-  assert.match(html, /role="img" aria-label="Price tier 3 of 4"><span aria-hidden="true">/);
+  assert.match(html, /role="img" aria-label="Venue price 3 of 4"[^>]*><span aria-hidden="true">/);
   assert.equal(priceMarks(0), '');
 });
 

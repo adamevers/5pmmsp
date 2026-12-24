@@ -17,7 +17,7 @@ function fixture() {
       VALUES (?,?,'minneapolis','uptown',45,-93,1,?,?,?,'admin edit')`)
       .run(slug, slug, before.last_verified ?? '2026-08-18', before.notes ?? 'keep', before.closed_note ?? '');
     for (const [row] of windows ?? [[[31, 900, 1080, 'keep']]]) {
-      db.prepare('INSERT INTO happy_hours VALUES (NULL,?,?,?,?,?)').run(lastInsertRowid, ...row);
+      db.prepare('INSERT INTO happy_hours (bar_id, dow_mask, start_min, end_min, deals) VALUES (?,?,?,?,?)').run(lastInsertRowid, ...row);
     }
   }
   return db;
