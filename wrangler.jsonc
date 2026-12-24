@@ -8,6 +8,9 @@
   // (or attach 5pmmsp.com to the worker in the dash), then flip workers_dev off.
   // "routes": [{ "pattern": "5pmmsp.com", "custom_domain": true }],
   "workers_dev": true,
+  // Venue checks stay off: no cron trigger and VENUE_CHECKS unset. To schedule
+  // them see docs/venue-checks.md ("Activation", needs Adam's go-ahead):
+  // "triggers": { "crons": ["17 */2 * * *"] },
   // Runs before every deploy and version upload (Workers Builds included), so a
   // failing smoke test fails the build. Offline: fixtures only.
   "build": { "command": "npm test" },
