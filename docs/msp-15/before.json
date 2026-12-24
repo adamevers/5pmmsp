@@ -1,0 +1,25 @@
+{
+  "crawled": 348,
+  "indexable": 331,
+  "sitemapUrls": 331,
+  "byKind": {
+    "home": 1,
+    "place": 77,
+    "index": 2,
+    "weekday": 7,
+    "late-night": 1,
+    "bar": 241,
+    "static": 2
+  },
+  "noindexCrawled": 11,
+  "linksWithQuery": 258,
+  "defects": 600,
+  "defectsByCode": {
+    "h1-brand-only": 330,
+    "jsonld-mismatch": 241,
+    "title-long": 26,
+    "query-indexable": 1,
+    "nonpublic-indexable": 1,
+    "404-indexable": 1
+  }
+}

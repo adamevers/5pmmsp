@@ -5,6 +5,12 @@ import { dealCheck } from './verification.js';
 import { describe, matches, momentOf } from './filters.js';
 import { compile, placeTerms, scoreBar, parseQuery } from './search.js';
 
+/** `main — 5PM MSP`, dropping the brand when that would run past a SERP-friendly length. */
+export const fitTitle = (main, max = 65) => {
+  const full = `${main} — 5PM MSP`;
+  return full.length <= max ? full : main;
+};
+
 export const esc = s => String(s ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
@@ -34,7 +40,7 @@ function jsonldTags(jsonld) {
   ).join('\n');
 }
 
-export function layout({ title, desc, path = '/', body, jsonld = null, includeAppJs = true, wide = false, ogImage = '/og.png', noindex = false }) {
+export function layout({ title, desc, path = '/', body, jsonld = null, includeAppJs = true, wide = false, ogImage = '/og.png', noindex = false, brandH1 = false }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -68,7 +74,9 @@ ${jsonldTags(jsonld)}
 <header>
   <a class="home" href="/" aria-label="5PM MSP home">
     <div class="cap"><span><i>5PM</i></span></div>
-    <h1 class="wordmark">${WORDMARK}</h1>
+    ${brandH1
+      ? `<h1 class="wordmark">${WORDMARK}<span class="vh"> Twin Cities happy hours</span></h1>`
+      : `<div class="wordmark" aria-hidden="true">${WORDMARK}</div>`}
   </a>
   <p class="tag"><span>HAPPY HOURS</span> · <b>MPLS + ST PAUL</b></p>
 </header>

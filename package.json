@@ -9,7 +9,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "seed:sql": "node scripts/seed.js",
-    "og": "node scripts/og.js"
+    "og": "node scripts/og.js",
+    "crawl": "node --no-warnings scripts/crawl.js"
   },
   "devDependencies": {
     "@fontsource/archivo": "^5.2.8",

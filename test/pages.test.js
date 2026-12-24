@@ -158,7 +158,10 @@ test('bar page emits the enriched BarOrPub node', async () => {
   assert.match(html, /"postalCode":"55413"/);
   assert.match(html, /"priceRange":"\$\$"/);
   assert.match(html, /"openingHoursSpecification"/);
-  assert.match(html, /instagram\.com\/grainbelttap/);
+  // Only the website: the Instagram handle isn't shown on the page.
+  assert.doesNotMatch(html, /instagram\.com/);
+  assert.match(html, /"sameAs":\["https:\/\/example\.com\/"\]/);
+  assert.match(html, /<p class="addr">77 13th Ave NE, Minneapolis, MN 55413<\/p>/);
   assert.match(html, /"@type":"BreadcrumbList"/);
 });
 
@@ -168,10 +171,11 @@ test('sitemap includes the day pages and skips empty cities', async () => {
   assert.equal(res.status, 200);
   assert.match(xml, /5pmmsp\.com\/friday/);
   assert.match(xml, /5pmmsp\.com\/late-night/);
-  assert.match(xml, /5pmmsp\.com\/minneapolis/);
   assert.match(xml, /5pmmsp\.com\/bar\/grain-belt-tap/);
   // Edina is in CITIES but has no bars — it must not be advertised.
   assert.ok(!xml.includes('5pmmsp.com/edina'), 'empty city leaked into sitemap');
+  // Single-bar pages are noindex thin duplicates of the bar page.
+  assert.ok(!xml.includes('5pmmsp.com/waconia<'), 'thin city leaked into sitemap');
 });
 
 test('sitemap never lists the same URL twice', async () => {
@@ -347,8 +351,10 @@ test('legacy Como chooser, scoped pages, links, metadata and sharing agree', asy
     const url = 'https://5pmmsp.com' + path;
     for (const page of [chooser, await render('/neighborhoods'), await render('/' + bar.city)])
       assert.ok(page.includes(`href="${path}">Como, ${city}`));
-    assert.equal(xml.split(`<loc>${url}</loc>`).length, 2);
+    // One bar: reachable and linked, but a thin duplicate of the bar page.
+    assert.equal(xml.split(`<loc>${url}</loc>`).length, 1);
     const hood = await render(path);
+    assert.match(hood, /<meta name="robots" content="noindex,follow">/);
     assert.ok(hood.includes(`<title>Como happy hours — ${city}`));
     assert.ok(hood.includes(`canonical" href="${url}"`));
     assert.ok(hood.includes(`og:url" content="${url}"`));
@@ -358,6 +364,17 @@ test('legacy Como chooser, scoped pages, links, metadata and sharing agree', asy
     assert.ok(detail.includes(`href="${path}">Como</a>`));
     assert.ok(detail.includes(`"item":"${url}"`));
     assert.ok(detail.includes(`Happy hour at ${bar.name} (Como, ${city})`));
+  }
+});
+
+test('list pages with two or more bars are indexable and listed once in the sitemap', async () => {
+  const more = [...BARS.slice(0, 2), ...BARS.slice(0, 2).map((b, i) => ({ ...b, id: 10 + i, slug: b.slug + '-2', name: b.name + ' 2' }))]
+    .map(b => ({ ...b, neighborhood: 'como' }));
+  const render = renderWith(more);
+  const xml = await render('/sitemap.xml');
+  for (const path of ['/como-minneapolis', '/como-st-paul', '/minneapolis', '/st-paul']) {
+    assert.equal(xml.split(`<loc>https://5pmmsp.com${path}</loc>`).length, 2, path);
+    assert.doesNotMatch(await render(path), /name="robots"/, path);
   }
 });
 

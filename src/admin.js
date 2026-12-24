@@ -7,6 +7,8 @@ import { esc, checkLabel } from './lib/html.js';
 import { CITIES, HOODS, CATEGORIES, location, placeLabel, barBySlug, allBarsWithHH } from './lib/data.js';
 import { isAdmin, tokenOk, sessionCookie, clearCookie, sameOrigin } from './lib/auth.js';
 import { DAYS, timeFromMinutes, parseWindows, barFromForm, fmtPhone } from './lib/adminform.js';
+import { webUrl } from './lib/verification.js';
+import { queueMetrics, setPaused, mode as checkMode } from './lib/venuecheck.js';
 
 // ---------- responses ----------
 
@@ -51,6 +53,9 @@ label.inline{display:inline-flex;align-items:center;margin-right:14px;color:var(
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .log{font-size:13px;color:var(--dim)}
 .log li{margin:4px 0}
+.ev{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+.ev b.st{color:var(--fil);text-transform:uppercase;font-size:12px;letter-spacing:.04em}
+.ev.closure b.st,.ev.conflict b.st{color:#ff8a80}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td{padding:6px 4px;border-bottom:1px solid var(--line)}
 `;
@@ -109,22 +114,39 @@ const logAdmin = (db, action, subject, before, after) =>
 
 const parsePayload = s => { try { return JSON.parse(s) || {}; } catch { return {}; } };
 
-function submissionCard(s) {
+const evidenceFor = (db, ids) => ids.length ? db.prepare(
+  `SELECT * FROM check_evidence WHERE submission_id IN (${ids.map(() => '?').join(',')})
+   ORDER BY id DESC`).bind(...ids).all().then(r => r.results) : Promise.resolve([]);
+
+// Evidence from automated checks: what we saw, where, when, and what would change.
+function evidenceHtml(rows) {
+  return rows.map(e => {
+    const url = e.source_url && webUrl(e.source_url);
+    const diff = e.proposed_diff ? parsePayload(e.proposed_diff) : null;
+    return `<div class="ev ${esc(e.status)}"><b class="st">${esc(e.status.replace('_', ' '))}</b>
+ · ${esc(e.observed_at)} UTC${url ? ` · <a href="${esc(url.href)}" rel="noopener noreferrer nofollow" target="_blank">source</a>` : ''}
+ <br>${esc(e.reason)}${diff ? `<br>Listed: ${esc([].concat(diff.listed || []).join('; ') || '—')}
+ <br>Page: ${esc([].concat(diff.found || []).join('; ') || '—')}` : ''}</div>`;
+  }).join('');
+}
+
+function submissionCard(s, evidence = []) {
   const p = parsePayload(s.payload);
+  const auto = p.origin === 'check';
   const body = s.kind === 'report'
     ? `<p><b>${s.bar_name ? `<a href="/admin/bar/${esc(s.bar_slug)}">${esc(s.bar_name)}</a>` : 'Unknown bar'}</b>
        ${s.bar_slug ? `· <a href="/bar/${esc(s.bar_slug)}">public page</a>` : ''}</p>
-       <p>"${esc(p.detail || '')}"</p>`
+       <p>${auto ? '' : '"'}${esc(p.detail || '')}${auto ? '' : '"'}</p>${evidenceHtml(evidence)}`
     : `<p><b>New bar: ${esc(p.name || '?')}</b>${p.neighborhood ? ` · ${esc(p.neighborhood)}` : ''}</p>
        <p>"${esc(p.detail || '')}"</p>
        ${p.website ? `<p class="meta">${esc(p.website)}</p>` : ''}`;
-  return `<div class="card"><div class="meta">#${s.id} · ${esc(s.kind)} · ${esc(s.created_at)} UTC</div>
+  return `<div class="card"><div class="meta">#${s.id} · ${auto ? 'auto check' : esc(s.kind)} · ${esc(s.created_at)} UTC</div>
 ${body}
 <form method="post" action="/admin/submission/${s.id}">
 <input name="note" placeholder="note (optional)">
 <div class="btns">
-<button name="do" value="accept">Accept${s.kind === 'report' ? ' → edit bar' : ' → add bar'}</button>
-<button name="do" value="reject" class="danger">Reject</button>
+<button name="do" value="accept">${auto ? 'Review → edit bar' : `Accept${s.kind === 'report' ? ' → edit bar' : ' → add bar'}`}</button>
+<button name="do" value="reject" class="danger">${auto ? 'Dismiss' : 'Reject'}</button>
 </div></form></div>`;
 }
 
@@ -142,6 +164,7 @@ async function dash({ env, url }) {
   const pending = (await db.prepare(
     `SELECT s.*, b.name AS bar_name, b.slug AS bar_slug FROM submissions s
      LEFT JOIN bars b ON b.id = s.bar_id WHERE s.status = 'pending' ORDER BY s.id DESC`).all()).results;
+  const evidence = await evidenceFor(db, pending.filter(x => parsePayload(x.payload).origin === 'check').map(x => x.id));
   const recent = (await db.prepare(
     'SELECT ts, action, subject FROM admin_log ORDER BY id DESC LIMIT 6').all()).results;
   // Shared links opened in the last 30 days, by bar. COUNT(*) is opens;
@@ -167,7 +190,8 @@ async function dash({ env, url }) {
 </div>
 
 <h2>Pending submissions</h2>
-${pending.length ? pending.map(submissionCard).join('') : '<p class="meta">Queue is clear 🍻</p>'}
+<p class="meta"><a href="/admin/checks">Venue checks: metrics and kill switch</a></p>
+${pending.length ? pending.map(x => submissionCard(x, evidence.filter(e => e.submission_id === x.id))).join('') : '<p class="meta">Queue is clear 🍻</p>'}
 
 <h2>Find a bar</h2>
 <form method="get" action="/admin"><input name="q" value="${esc(q)}" placeholder="name…" autocomplete="off"></form>
@@ -204,15 +228,20 @@ async function resolveSubmission({ request, env, params }) {
   const note = String(form.get('note') || '').trim() || null;
   // Accepted reports also join the ingest re-verify queue: the CoS worker polls
   // verify_status='queued' and re-checks the bar's official site.
-  const verify = action === 'accepted' && sub.kind === 'report' ? 'queued' : null;
+  // Automated-check tasks skip the queue and the claim withdrawal: the editor
+  // (unconfirmed deal edits, or the closed box) decides what changes.
+  const auto = parsePayload(sub.payload).origin === 'check';
+  const verify = action === 'accepted' && sub.kind === 'report' && !auto ? 'queued' : null;
   const resolution = db.prepare(
     `UPDATE submissions SET status = ?, resolved_at = datetime('now'), resolution = ?,
      verify_status = ? WHERE id = ?`).bind(action, note, verify, sub.id);
   if (verify && sub.bar_id) {
     await db.batch([resolution, db.prepare('UPDATE bars SET verified = 0 WHERE id = ?').bind(sub.bar_id)]);
   } else await resolution.run();
+  const seen = auto ? await evidenceFor(db, [sub.id]) : null;
   await logAdmin(db, `submission.${action}`, sub.id,
-    { kind: sub.kind, bar_id: sub.bar_id, payload: parsePayload(sub.payload) }, { note });
+    { kind: sub.kind, bar_id: sub.bar_id, payload: parsePayload(sub.payload),
+      ...(seen && { evidence: seen.map(e => e.id) }) }, { note });
   if (action === 'accepted' && sub.kind === 'report' && sub.bar_slug)
     return redirect(`/admin/bar/${sub.bar_slug}?sub=${sub.id}`);
   if (action === 'accepted' && sub.kind === 'new')
@@ -245,10 +274,11 @@ async function subContext(db, url) {
   const s = await db.prepare('SELECT * FROM submissions WHERE id = ?').bind(id).first();
   if (!s) return { html: '', payload: null };
   const p = parsePayload(s.payload);
+  const ev = p.origin === 'check' ? evidenceHtml(await evidenceFor(db, [s.id])) : '';
   return {
     payload: p,
     html: `<div class="ok"><b>From submission #${s.id}:</b> "${esc(p.detail || '')}"
-${p.website ? `<br>${esc(p.website)}` : ''}</div>`,
+${p.website ? `<br>${esc(p.website)}` : ''}${ev}</div>`,
   };
 }
 
@@ -385,6 +415,34 @@ async function subscribersPage({ env }) {
 <textarea rows="6" readonly>email,created_at\n${rows.map(r => `${r.email},${r.created_at}`).join('\n')}</textarea>`);
 }
 
+// ---------- venue checks ----------
+
+async function checksPage({ env, url }) {
+  const m = await queueMetrics(env.DB);
+  const env_mode = checkMode(env);
+  const row = (k, v) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+  const kv = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
+  return page('Venue checks', `${topBar('venue checks')}
+${url.searchParams.has('saved') ? '<div class="ok">Saved.</div>' : ''}
+<div class="${m.paused ? 'err' : 'ok'}"><b>${m.paused ? 'Paused' : 'Running'}.</b>
+ Worker setting: ${esc(env_mode === 'live' ? 'on' : env_mode === 'dry' ? 'dry run' : 'off')}.
+ ${m.paused ? 'No page is fetched while paused.' : env_mode === 'off' ? 'Not scheduled: the worker setting is off.' : ''}</div>
+<form method="post" action="/admin/checks/pause"><div class="btns">
+<button name="do" value="${m.paused ? 'resume' : 'pause'}" class="${m.paused ? '' : 'danger'}">${m.paused ? 'Resume checks' : 'Pause all checks'}</button></div></form>
+<h2>Queue</h2>
+<table>${row('Open review tasks', m.pending)}${row('Oldest open task (days)', m.oldestPendingDays)}
+${row('Checks in last 24h', `${m.checks24h} of ${m.perDay}`)}${row('Evidence, 7 days', kv(m.evidence7d))}
+${row('Current run items', kv(m.items))}
+${row('Last run', m.lastRun ? `#${m.lastRun.id} ${m.lastRun.state}, started ${m.lastRun.started_at} UTC` : 'none')}</table>
+<p class="meta">Tasks appear under Pending submissions as “auto check”. Dismissing one changes nothing on the site.</p>`);
+}
+
+async function setChecksPause({ request, env }) {
+  const form = await request.formData();
+  await setPaused(env.DB, form.get('do') !== 'resume');
+  return redirect('/admin/checks?saved=1');
+}
+
 // ---------- wiring ----------
 
 export function registerAdmin(router) {
@@ -395,6 +453,8 @@ export function registerAdmin(router) {
   router.get('/admin/new', guard(newBarPage));
   router.post('/admin/new', guardPost(createBar));
   router.get('/admin/subscribers', guard(subscribersPage));
+  router.get('/admin/checks', guard(checksPage));
+  router.post('/admin/checks/pause', guardPost(setChecksPause));
   router.get('/admin/bar/:slug', guard(editBarPage));
   router.post('/admin/bar/:slug', guardPost(saveBar));
   router.post('/admin/submission/:id', guardPost(resolveSubmission));
