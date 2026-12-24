@@ -1,6 +1,6 @@
 import { webUrl } from './lib/verification.js';
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
-import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel } from './lib/html.js';
+import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel, fitTitle } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
@@ -56,7 +56,7 @@ function searchBar(s, path, n) {
 function filterControls(s, path, now, n) {
   const rail = VIEWS.map(v => {
     const href = path + filtersQuery({ ...s, view: v });
-    return `<a href="${esc(href)}" data-st="${v}"${s.view === v ? ' aria-current="true"' : ''}>${VIEW_LABELS[v]}</a>`;
+    return `<a href="${esc(href)}" rel="nofollow" data-st="${v}"${s.view === v ? ' aria-current="true"' : ''}>${VIEW_LABELS[v]}</a>`;
   }).join('');
   const check = (name, value, label, on, extra = '') =>
     `<label class="fchip"><input type="checkbox" name="${name}" value="${value}"${on ? ' checked' : ''}${extra}><span>${label}</span></label>`;
@@ -100,6 +100,9 @@ function filterBlock(s, path, now, bars) {
   return { controls: filterControls(s, path, now, visible.length), empty, count: visible.length };
 }
 
+// A list of one bar repeats that bar's own page, so it stays out of the index
+// (still crawlable, still linked). Sitemap uses the same threshold.
+export const MIN_INDEXABLE_BARS = 2;
 const sorted = (bars, state) => byRelevance(bars, parseQuery(state.q), barSearch);
 const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
 
@@ -122,6 +125,7 @@ export async function home({ env, url }) {
     desc: `Happy hours across Minneapolis + St Paul — ${bars.length} bars, filterable by neighborhood, time, and what's pouring right now.`,
     path: '/',
     wide: true,
+    brandH1: true,
     noindex: !isDefault(state),
     body: `
 ${subscribed ? '<div class="ok-note">You\'re on the list. New deals + new bars, occasionally — never spam.</div>' : ''}
@@ -155,8 +159,9 @@ export async function hoodPage({ env, params, url }) {
       title: 'Como happy hours — Minneapolis and St Paul — 5PM MSP',
       desc: 'Choose Como in Minneapolis or Como in St Paul.',
       path: '/como',
+      noindex: !isDefault(parseFilters(url.searchParams, nowInChicago())),
       body: `<p class="crumb"><a ${keepAttrs('/', qs)}>home</a> / <a ${keepAttrs('/neighborhoods', qs)}>neighborhoods</a></p>
-<div class="hoodline"><h2>Which Como?</h2></div>
+<div class="hoodline"><h1>Which Como?</h1></div>
 ${hoodChips(choices, qs)}`,
     }));
   }
@@ -177,11 +182,11 @@ ${hoodChips(choices, qs)}`,
     desc: `Every happy hour we track in ${name}, ${city} — ${bars.length} bars with times, deals, and what's running right now.`,
     path: `/${params.hood}`,
     ogImage: bars.length ? `/og/hood/${params.hood}.png` : '/og.png',
-    noindex: !bars.length || !isDefault(state),
+    noindex: bars.length < MIN_INDEXABLE_BARS || !isDefault(state),
     wide: true,
     body: `
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a> / <a ${keepAttrs('/' + citySlug, qs)}>${esc(city)}</a></p>
-<div class="hoodline"><h2>${esc(name)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
+<div class="hoodline"><h1>${esc(name)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
 ${fb.controls}
 <div data-cards>${sorted(bars, state).map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
@@ -224,10 +229,10 @@ export async function cityPage({ env, params, url }) {
     path: `/${city}`,
     ogImage: `/og/city/${city}.png`,
     wide: true,
-    noindex: !isDefault(state),
+    noindex: bars.length < MIN_INDEXABLE_BARS || !isDefault(state),
     body: `
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
-<div class="hoodline"><h2>${esc(label)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
+<div class="hoodline"><h1>${esc(label)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
 ${hoods.length ? hoodChips(hoods, qs) : ''}
 ${fb.controls}
@@ -268,7 +273,7 @@ function listingPage({ title, desc, path, heading, intro, bars, now, state, qs }
     title, desc, path, ogImage: `/og/day${path}.png`, wide: true, noindex: !isDefault(state),
     body: `
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
-<div class="hoodline"><h2>${esc(heading)}</h2><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
+<div class="hoodline"><h1>${esc(heading)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
 ${fb.controls}
 <div data-cards>${sorted(bars, state).map(b => barCard(b, now, { state, qs })).join('')}</div>
@@ -368,7 +373,7 @@ export async function neighborhoodsPage({ env, url }) {
     path: '/neighborhoods',
     body: `
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
-<div class="rail-label"><h2>Browse neighborhoods</h2><small>${total} bars</small></div>
+<div class="rail-label"><h1>Browse neighborhoods</h1><small>${total} bars</small></div>
 ${groups.filter(g => g.hoods.length).map(g => `
 <div class="rail-label"><h2 style="font-size:19px">${g.link ? `<a ${keepAttrs(g.link, qs)} style="text-decoration:none">${esc(g.name)}</a>` : esc(g.name)}</h2>
 <small>${g.hoods.reduce((n, h) => n + h.count, 0)} bars</small></div>
@@ -384,7 +389,7 @@ export function privacyPage() {
     includeAppJs: false,
     body: `
 <p class="crumb"><a href="/">home</a></p>
-<div class="rail-label"><h2>Privacy</h2></div>
+<div class="rail-label"><h1>Privacy</h1></div>
 <div class="prose">
 <p>The short version: <b>we don't want your data.</b> This site helps you find a
 happy hour, then gets out of the way.</p>
@@ -555,14 +560,14 @@ export async function barPage({ env, params, url, ctx }) {
     : '';
   const metaDesc = [
     `${bar.name} happy hour in ${placeLabel(bar)}.`,
-    warning,
+    warning && `${warning}.`,
     !bar.closed && `${checkText}.`,
     windowSummary && `${windowSummary}.`,
     dealLine,
   ].filter(Boolean).join(' ').slice(0, 200);
 
   return html(layout({
-    title: `${bar.name} happy hour — ${placeLabel(bar)} — 5PM MSP`,
+    title: fitTitle(`${bar.name} happy hour — ${placeLabel(bar)}`),
     desc: metaDesc,
     path: `/bar/${bar.slug}`,
     ogImage: `/og/bar/${bar.slug}.png`,
@@ -571,11 +576,12 @@ export async function barPage({ env, params, url, ctx }) {
     noindex: !!bar.closed || !isDefault(fstate),
     body: `
 <p class="crumb">${crumbs.map(c => `<a ${keepAttrs(c.path, qs)}>${esc(c.name)}</a>`).join(' / ')}</p>
-<div class="bar-head"><h2>${esc(bar.name)}</h2><div class="bar-actions">${favBtn(bar, favN)}</div></div>
+<div class="bar-head"><h1>${esc(bar.name)}</h1><div class="bar-actions">${favBtn(bar, favN)}</div></div>
 ${bar.closed ? `<div class="closed-note"><b>Permanently closed.</b> ${esc(bar.closed_note || '')} This page stays up so old links still work, but the bar is off our lists.</div>` : ''}
 <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
 ${priceMarks(bar.price)}
 <p class="loc">${esc(placeLabel(bar, ' · '))}</p>
+${fullAddr ? `<p class="addr">${esc(fullAddr)}</p>` : ''}
 ${checkDetails(bar)}
 ${hoursPanel}
 ${dealQuotes}
@@ -610,7 +616,8 @@ ${ok === 'report' ? '<div class="ok-note">Got it — thanks. We review every rep
 </dialog>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`,
     jsonld: [
-      barJsonLd(bar, { description: metaDesc }),
+      // A closed venue is not a business to describe; the page says so in text.
+      bar.closed ? null : barJsonLd(bar, { description: metaDesc }),
       breadcrumbJsonLd([
         ...crumbs,
         { name: bar.name, path: `/bar/${bar.slug}` },
@@ -627,7 +634,7 @@ export async function submitPage({ env, url }) {
     path: '/submit',
     body: `
 <p class="crumb"><a href="/">home</a></p>
-<div class="rail-label"><h2>Add a bar</h2></div>
+<div class="rail-label"><h1>Add a bar</h1></div>
 ${ok ? '<div class="ok-note">Thanks — it\'s in the review queue. Verified listings only go live after we confirm the deal.</div>' : ''}
 <form class="panel" method="post" action="/api/submit">
   <input type="text" name="website2" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -651,8 +658,9 @@ export function notFound(hoods) {
     title: 'Not found — 5PM MSP',
     desc: 'That page isn\'t on the sign.',
     path: '/404',
+    noindex: true,
     body: `
-<div class="rail-label"><h2>Nothing lit here</h2></div>
+<div class="rail-label"><h1>Nothing lit here</h1></div>
 <div class="empty">That page doesn't exist (or the bar's gone dark). Try a neighborhood:</div>
 ${hoodChips(hoods)}`,
   }), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });

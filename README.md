@@ -14,6 +14,7 @@ Free, no ads, location-aware, built for Minneapolis–St Paul.
 
 ```
 npm test           # smoke + unit tests (node:test)
+npm run crawl      # offline SEO/crawl audit, see docs/msp-15.md
 npm run dev        # wrangler dev (local D1)
 npm run seed:sql   # regenerate seed/seed.sql from seed/bars.json
 ```
