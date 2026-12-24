@@ -10,7 +10,7 @@ export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // bit 0=
 
 /** Reviewed offer kinds, as a canonical comma list (or null). Unknown words are dropped. */
 export function cleanTags(raw) {
-  const tags = ADMIN_TAGS.filter(t => String(raw ?? '').toLowerCase().split(/[\s,]+/).includes(t));
+  const tags = ADMIN_TAGS.filter(t => String(raw ?? '').toLowerCase().split(/[\s,;]+/).includes(t));
   return tags.length ? tags.join(',') : null;
 }
 
@@ -45,7 +45,8 @@ export function parseWindows(form, prefix, { deals = false } = {}) {
     const w = { dow_mask: mask, start_min: s, end_min: rawE === 0 ? 1440 : rawE };
     if (deals) {
       w.deals = dl;
-      w.offer_tags = cleanTags(form.get(`${prefix}${i}tags`));
+      const tags = cleanTags(form.get(`${prefix}${i}tags`));
+      if (tags) w.offer_tags = tags;
     }
     out.push(w);
   }
