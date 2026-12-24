@@ -43,7 +43,8 @@ export const changes = [
 ];
 
 const columns = ['dow_mask', 'start_min', 'end_min', 'deals'];
-const match = keys => keys.map(k => k + ' IS ?').join(' AND ');
+// closed_note is NULL when written by the editor or seed and '' elsewhere; both mean empty.
+const match = keys => keys.map(k => (k === 'closed_note' ? "COALESCE(closed_note, '')" : k) + ' IS ?').join(' AND ');
 const barId = '(SELECT id FROM bars WHERE slug = ?)';
 
 function state({ slug, windows, ...fields }, side) {
