@@ -1,6 +1,6 @@
 # MSP-20: regression checks for find → compare → share
 
-`test/msp-20.test.js` (23 tests, runs in `npm test`, ~7 s) drives the real worker over the full seed (241 live venues, 2 closed) in an in-memory SQLite. The clock is mocked to **Wed 2026-12-23 17:30 America/Chicago**, so results do not depend on when it runs. It needs `node:sqlite` (Node ≥ 22.5) and is skipped otherwise. No network, no browser, no real submissions.
+`test/msp-20.test.js` (23 tests, runs in `npm test`, ~5 s) drives the real worker over the full seed (241 live venues, 2 closed) in an in-memory SQLite. The clock is mocked to **Wed 2026-12-23 17:30 America/Chicago**, so results do not depend on when it runs. It needs `node:sqlite` (Node ≥ 22.5) and is skipped otherwise. No network, no browser, no real submissions.
 
 ## What is checked
 
