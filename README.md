@@ -37,6 +37,8 @@ Remote DB: same two d1 commands with `--remote`.
 `verified: 1` only when the deal is confirmed on the bar's own website
 with a dated, venue-specific source. See [deal checks](docs/verification.md) for expiry and migration, and [venue checks](docs/venue-checks.md) for the (inactive) scheduled re-check job.
 
+Owner listing-access requests (off until `OWNER_CLAIMS=on`): see [owner claims](docs/owner-claims.md).
+
 `seed/skiplist.json` tracks venues we've already evaluated and intentionally
 did **not** add — `closed` / `no-happy-hour` / `out-of-scope` / `duplicate` —
 so repeat ingests don't re-fetch and re-reject them. It's ingest-time reference
