@@ -11,6 +11,7 @@ import {
   VIEWS, VIEW_LABELS, DAY_KEYS, DAY_NAMES, TIME_CHOICES, timeParam, CATEGORIES,
 } from './lib/filters.js';
 
+import { claimsOpen } from './lib/claims.js';
 const html = body => new Response(body, {
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
 });
@@ -449,6 +450,9 @@ Nordeast bars on a Tuesday," never "this specific person did."</p>
 what you typed (and your email, for the newsletter; unsubscribing is one
 click). Forms are protected by Cloudflare Turnstile, which checks you're
 human. Plus the two counters above. That's the whole list.</p>
+<p>Venue owners who ask for listing access give a name, business email and
+evidence of their connection. Only our staff see it, it is never shown on the
+site, and we delete it 90 days after a request is rejected or access ends.</p>
 
 <h3>Who we'd share data with</h3>
 <p>Nobody. There are no ads, no sponsors, no data sales. The site runs on
@@ -591,6 +595,7 @@ ${dealQuotes}
   <button type="button" class="icon-only" data-open-report aria-label="Report a change" title="Report a change">${icon('flag')}</button>
 </div>
 ${bar.notes ? `<p class="hint" style="text-align:left">${esc(bar.notes)}</p>` : ''}
+${claimsOpen(env) && !bar.closed ? `<p class="hint" style="text-align:left"><a href="/bar/${esc(bar.slug)}/claim" rel="nofollow">Own or manage this place? Request listing access</a></p>` : ''}
 ${ok === 'report' ? '<div class="ok-note">Got it — thanks. We review every report before changing a listing.</div>' : ''}
 <dialog id="share-dialog" class="modal">
   <div class="panel">

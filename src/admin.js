@@ -8,6 +8,7 @@ import { CITIES, HOODS, CATEGORIES, location, placeLabel, barBySlug, allBarsWith
 import { isAdmin, tokenOk, sessionCookie, clearCookie, sameOrigin } from './lib/auth.js';
 import { DAYS, timeFromMinutes, parseWindows, barFromForm, fmtPhone } from './lib/adminform.js';
 import { webUrl } from './lib/verification.js';
+import { registerClaimAdmin } from './adminclaims.js';
 import { queueMetrics, setPaused, mode as checkMode } from './lib/venuecheck.js';
 
 // ---------- responses ----------
@@ -161,6 +162,8 @@ async function dash({ env, url }) {
     db.prepare('SELECT COUNT(*) c FROM subscribers'),
     db.prepare("SELECT COUNT(*) c FROM submissions WHERE verify_status = 'queued'"),
   ])).map(r => r.results[0].c);
+  const claimsOpenN = (await db.prepare(
+    "SELECT (SELECT COUNT(*) FROM claims WHERE status = 'pending') + (SELECT COUNT(*) FROM claim_proposals WHERE status = 'pending') n").first()).n;
   const pending = (await db.prepare(
     `SELECT s.*, b.name AS bar_name, b.slug AS bar_slug FROM submissions s
      LEFT JOIN bars b ON b.id = s.bar_id WHERE s.status = 'pending' ORDER BY s.id DESC`).all()).results;
@@ -190,7 +193,7 @@ async function dash({ env, url }) {
 </div>
 
 <h2>Pending submissions</h2>
-<p class="meta"><a href="/admin/checks">Venue checks: metrics and kill switch</a></p>
+<p class="meta"><a href="/admin/checks">Venue checks: metrics and kill switch</a> · <a href="/admin/claims">Owner claims${claimsOpenN ? ` (${claimsOpenN} waiting)` : ''}</a></p>
 ${pending.length ? pending.map(x => submissionCard(x, evidence.filter(e => e.submission_id === x.id))).join('') : '<p class="meta">Queue is clear 🍻</p>'}
 
 <h2>Find a bar</h2>
@@ -458,4 +461,5 @@ export function registerAdmin(router) {
   router.get('/admin/bar/:slug', guard(editBarPage));
   router.post('/admin/bar/:slug', guardPost(saveBar));
   router.post('/admin/submission/:id', guardPost(resolveSubmission));
+  registerClaimAdmin(router, { page, redirect, topBar, guard, guardPost, logAdmin });
 }

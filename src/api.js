@@ -35,7 +35,7 @@ const FAV_DAILY_CAP = 40;
  * Turnstile secret rather than hashing with a known constant, which would make
  * the keys guessable.
  */
-async function dayKey(env, day, ...parts) {
+export async function dayKey(env, day, ...parts) {
   const secret = env.FAV_SALT || env.TURNSTILE_SECRET || 'dev-only-unsafe-salt';
   const key = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret),
