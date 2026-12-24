@@ -417,6 +417,12 @@ happy hour, then gets out of the way.</p>
 distance math <i>on your device</i>. Your location is never sent to us, stored,
 or shared. We literally cannot see it. If that ever changed, this page would
 say so in big letters.</p>
+<p>The List / Map switch works the same way. Map pins are our own venue
+coordinates drawn on the page; the map loads nothing from other sites unless you
+turn on "Street tiles". Then OpenStreetMap's servers see your IP address and the
+area on screen. That area is fitted to the bars on your list, never to where you
+are. If you've used "Near me," your position appears only as a dot on your own
+screen.</p>
 
 <h3>No accounts, no cookies that track you</h3>
 <p>There's nothing to sign up for. Your saved bars (the hearts) live in your
