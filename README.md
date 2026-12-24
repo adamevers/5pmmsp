@@ -36,7 +36,7 @@ Remote DB: same two d1 commands with `--remote`.
 `seed/bars.json` is the reviewable source of truth for the dataset.
 `verified: 1` only when the deal is confirmed on the bar's own website
 with a dated, venue-specific source. See [deal checks](docs/verification.md) for expiry and migration, [venue checks](docs/venue-checks.md) for the (inactive) scheduled re-check job, and
-[offer filters](docs/msp-12.md) for how deal copy becomes food/drink/price facets.
+[offer filters](docs/msp-12.md) for how deal copy becomes food/drink/price facets, and [discovery pages](docs/msp-16.md) for place × intent landing pages and their index gate.
 
 Owner listing-access requests (off until `OWNER_CLAIMS=on`): see [owner claims](docs/owner-claims.md).
 
