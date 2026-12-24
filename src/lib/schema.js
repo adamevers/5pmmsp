@@ -1,6 +1,6 @@
 // JSON-LD builders. Kept out of pages.js so the shapes stay unit-testable.
 // Only markup that matches something visible on the page belongs here.
-import { CITIES, hoodName, priceLabel } from './data.js';
+import { CITIES, priceLabel } from './data.js';
 
 const SCHEMA_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -122,5 +122,4 @@ export function breadcrumbJsonLd(crumbs) {
   };
 }
 
-/** Convenience: the hood/city label pair used in list-page copy. */
-export const placeLabel = bar => `${hoodName(bar.neighborhood)}, ${CITIES[bar.city] || bar.city}`;
+export { placeLabel } from './data.js';

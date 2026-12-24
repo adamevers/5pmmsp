@@ -180,42 +180,59 @@ header .tag b{color:var(--enamel);font-weight:500}
       background:var(--night-2);color:var(--enamel);box-shadow:inset 0 0 0 1px #2A3A5E}
 .hood small{color:var(--dim)}
 
-/* ── status rail: All hours / Open now / HH now / HH time ▾ ── */
+/* ── status rail: All / Open Now / Happy Hour Now / Plan Ahead (links, so it works without JS) ── */
+[hidden]{display:none!important}
 .status-rail{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
-.status-rail button{font:600 12px/1 "IBM Plex Mono";letter-spacing:.07em;text-transform:uppercase;
-      padding:11px 12px;cursor:pointer;background:transparent;border:1px solid #2A3A5E;color:var(--dim);border-radius:8px}
-.status-rail button[aria-pressed="true"]{border-color:var(--filament);color:var(--filament);
+.status-rail a{font:600 12px/1 "IBM Plex Mono";letter-spacing:.07em;text-transform:uppercase;text-decoration:none;
+      padding:12px 12px;border:1px solid #2A3A5E;color:var(--dim);border-radius:8px}
+.status-rail a[aria-current="true"]{border-color:var(--filament);color:var(--filament);
       background:rgba(255,184,77,.08);box-shadow:0 0 14px rgba(255,184,77,.25)}
-.st-arrow{font-size:10px;display:inline-block;transition:transform .15s}
-.status-rail button[aria-expanded="true"] .st-arrow{transform:rotate(180deg)}
+.status-rail a:focus-visible,.filters-btn:focus-visible,.apply:focus-visible,.reset:focus-visible,
+.fchip input:focus-visible+span,.timerow select:focus-visible{outline:2px solid var(--filament);outline-offset:2px}
 
-/* HH time picker row */
+/* Plan Ahead picker row */
 .timerow{display:flex;gap:10px;align-items:center;background:var(--night-2);border:1px solid #2A3A5E;
       border-radius:10px;padding:12px 14px;margin:0 0 10px;flex-wrap:wrap}
-.timerow[hidden]{display:none}
 .timerow label{font:600 10px "IBM Plex Mono";letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
 .timerow select{font:600 13px "IBM Plex Mono";background:var(--night);color:var(--enamel);
       border:1px solid #2A3A5E;border-radius:6px;padding:8px 10px}
-/* phones: Day + Time inline, no button row needed */
+.timerow .tz{font:400 11px "IBM Plex Mono";color:var(--dim)}
+/* phones: Day + Time inline */
 @media (max-width:559px){
   .timerow{display:grid;grid-template-columns:auto 1fr auto 1fr;align-items:center}
-  .timerow[hidden]{display:none}
+  .timerow .tz{grid-column:1/-1}
 }
 
-/* "Filters ▾" reveals the panel of grouped filter buttons */
+/* Saved + Filters ▾ + Apply/Clear row */
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.filters-wrap{flex:1 1 100%;order:3}
 .filters-btn{font:600 12px/1 "IBM Plex Mono";letter-spacing:.1em;text-transform:uppercase;color:var(--enamel);
       background:transparent;border:1px solid #2A3A5E;border-radius:8px;padding:11px 16px;cursor:pointer;
-      display:inline-flex;gap:8px;align-items:center;margin:0 0 4px}
-.filters-btn[aria-expanded="true"]{border-color:var(--filament);color:var(--filament)}
-.fb-arrow{font-size:10px;display:inline-block;transition:transform .15s}
-.filters-btn[aria-expanded="true"] .fb-arrow{transform:rotate(180deg)}
+      display:inline-flex;gap:8px;align-items:center;margin:0;list-style:none}
+.filters-btn::-webkit-details-marker{display:none}
+.filters-btn::after{content:"▾";font-size:10px;transition:transform .15s}
+.filters-wrap[open]>.filters-btn{border-color:var(--filament);color:var(--filament)}
+.filters-wrap[open]>.filters-btn::after{transform:rotate(180deg)}
 .filters{display:flex;gap:8px 10px;flex-wrap:wrap;margin:8px 0 4px}
-.filters[hidden]{display:none}
 .fgroup{display:inline-flex;gap:6px;flex-wrap:wrap;margin-right:8px}
 .fgroup:last-child{margin-right:0}
-.filters button{font:600 11px/1 "IBM Plex Mono";letter-spacing:.06em;text-transform:uppercase;
-      padding:10px 13px;border-radius:8px;cursor:pointer;border:1px solid #2A3A5E;background:transparent;color:var(--enamel)}
-.filters button[aria-pressed="true"]{background:var(--filament);color:var(--ink);border-color:var(--filament)}
+.fchip{position:relative;display:inline-block}
+.fchip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.fchip span{display:inline-block;font:600 11px/1 "IBM Plex Mono";letter-spacing:.06em;text-transform:uppercase;
+      padding:11px 13px;border-radius:8px;border:1px solid #2A3A5E;background:transparent;color:var(--enamel)}
+.fchip input:checked+span{background:var(--filament);color:var(--ink);border-color:var(--filament)}
+.frow>.fchip span{padding:11px 14px}
+.apply{font:600 12px/1 "IBM Plex Mono";letter-spacing:.08em;text-transform:uppercase;padding:11px 16px;border-radius:8px;
+      border:1px solid var(--filament);background:transparent;color:var(--filament);cursor:pointer}
+.reset{font:600 12px/1 "IBM Plex Mono";letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
+      padding:12px 6px;text-decoration:underline}
+.empty .reset{padding-left:0;color:var(--filament)}
+.card .plan{font:500 12px "IBM Plex Mono";color:var(--ink);margin-left:auto;text-align:right}
+.card .plan::before{content:"◷ "}
+.plan-note{background:var(--night-2);border:1px solid var(--filament);border-radius:10px;padding:12px 14px;margin:0 0 12px;
+      display:grid;gap:4px;font:400 14px/1.5 Archivo;color:var(--enamel)}
+.plan-note .k{font:600 10px "IBM Plex Mono";letter-spacing:.12em;color:var(--filament);text-transform:uppercase}
+.plan-note .deal{color:var(--enamel);opacity:.85}
 
 /* count line: "87 bars open now ——— TUE 9:33 PM" */
 .countline{display:flex;align-items:center;gap:12px;margin:14px 0 12px}
@@ -372,3 +389,22 @@ footer{margin-top:36px;border-top:1px solid #24334F;padding-top:20px}
 .empty{background:var(--night-2);border-radius:10px;padding:18px;font:400 14px/1.6 Archivo;color:var(--enamel);
       box-shadow:inset 0 0 0 1px #2A3A5E;margin-bottom:14px}
 .empty b{color:var(--filament)}
+
+/* ── search (MSP-11): labeled field above the status rail ── */
+.searchbar{margin:0 0 12px}
+.search-label{display:block;font:600 11px/1.4 "IBM Plex Mono";letter-spacing:.12em;text-transform:uppercase;
+      color:var(--dim);margin-bottom:6px}
+.search-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.search-input{flex:1 1 220px;min-width:0;font:500 16px/1.3 Archivo,sans-serif;color:var(--enamel);
+      background:var(--night-2);border:1px solid #3A4A66;border-radius:10px;padding:13px 14px;
+      -webkit-appearance:none;appearance:none}
+.search-input::placeholder{color:var(--dim);opacity:1}
+.search-input:focus-visible{outline:3px solid var(--filament);outline-offset:2px;border-color:var(--filament)}
+.search-btn{font:600 12px/1 "IBM Plex Mono";letter-spacing:.1em;text-transform:uppercase;cursor:pointer;
+      color:var(--ink);background:var(--filament);border:0;border-radius:10px;padding:0 18px;min-height:44px}
+.search-btn:focus-visible,.search-clear:focus-visible{outline:2px solid var(--enamel);outline-offset:2px}
+.search-clear{align-self:center;font:600 12px "IBM Plex Mono";letter-spacing:.07em;text-transform:uppercase;
+      color:var(--filament);padding:12px 6px}
+.search-status{font:500 13px/1.4 "IBM Plex Mono";color:var(--enamel);margin-top:8px}
+.empty-actions{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.card .deal--match{background:rgba(46,107,79,.12);border-left-color:var(--brew-green)}

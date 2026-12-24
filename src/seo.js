@@ -1,6 +1,5 @@
 // /sitemap.xml + /robots.txt
-import { hoodCounts } from './lib/data.js';
-import { CITIES } from './lib/data.js';
+import { hoodCounts, CITIES } from './lib/data.js';
 import { DAY_SLUGS } from './pages.js';
 
 export async function sitemap({ env }) {
@@ -9,11 +8,9 @@ export async function sitemap({ env }) {
   // Only list cities that actually have bars — a 404 in the sitemap is a
   // crawl-budget leak and an avoidable Search Console error.
   const cities = new Set(hoods.map(h => h.city).filter(c => CITIES[c]));
-  // Suburbs live in CITIES *and* HOODS under the same slug (a bar in Andover
-  // has city 'andover' and neighborhood 'andover'), so the two lists collide.
-  // One path, one entry: the router serves it from cityPage either way.
   const urls = [...new Set([
     '/', ...[...cities].map(c => `/${c}`),
+    '/como',
     ...hoods.map(h => `/${h.slug}`),
     ...DAY_SLUGS.map(d => `/${d}`),
     ...bars.results.map(b => `/bar/${b.slug}`),

@@ -69,3 +69,12 @@ test('barsFromRows sorts by slug and drops empty optionals', () => {
   assert.equal('notes' in out[0], false);
   assert.deepEqual(out[0].hh, []);
 });
+
+test('seed writes legacy-compatible locations and rejects conflicting geography', () => {
+  const hudson = { ...bar, city: 'hudson', state: 'WI', neighborhood: null };
+  assert.match(emitSql([hudson]), /'hudson', 'hudson'.*'WI'/);
+  assert.throws(() => emitSql([{ ...hudson, state: 'MN' }]), /Expected WI/);
+  assert.throws(() => emitSql([{ ...bar, neighborhood: 'como-st-paul' }]), /neighborhood/);
+  assert.equal(emitSql([{ ...bar, neighborhood: 'como-minneapolis' }]),
+    emitSql([{ ...bar, neighborhood: 'como' }]));
+});

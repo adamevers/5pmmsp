@@ -109,8 +109,14 @@ field notes):
 - `instagram`: handle only, no `@`, no URL. Feeds `sameAs` in the bar's JSON-LD
   and the tagging list for social posts.
 - `last_verified` and `deal_source` required when `verified: 1`. Preserve both on withdrawal. See [deal checks](verification.md).
-- New `city` or `neighborhood`? Register the slug in `src/lib/data.js` (`CITIES` /
-  `HOODS`) or the page 404s, and redeploy the worker.
+- Use the municipality slug for `city` and its postal abbreviation for `state`
+  (Hudson is WI). The metro is `twin-cities`. Omit `neighborhood` for suburbs.
+  For Como, use `como-minneapolis` or `como-st-paul` with the matching city.
+  Register new municipalities and neighborhoods in `src/lib/data.js`.
+- D1 and its exports retain the legacy city slug for an absent neighborhood
+  and `como` for both Comos. The seed and admin writers preserve that format.
+  No migration or reseed is needed. Roll back the Worker and static assets
+  together without changing D1, bar IDs, venue slugs or saved favorites.
 
 ## Step 5 — Load, test, ship
 

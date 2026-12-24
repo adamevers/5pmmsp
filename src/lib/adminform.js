@@ -3,7 +3,7 @@ import { checkedDate, dealSource } from './verification.js';
 // fields out of a FormData/URLSearchParams. No Workers APIs so node:test can
 // exercise them directly.
 import { TO_CLOSE } from './time.js';
-import { CITIES, HOODS, CATEGORIES } from './data.js';
+import { storageLocation, CATEGORIES } from './data.js';
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // bit 0=Mon
 
@@ -79,7 +79,7 @@ export function barFromForm(form, slug, before) {
   const bar = {
     slug, name: g('name'), city: g('city'), neighborhood: g('neighborhood'),
     lat: Number(g('lat')), lng: Number(g('lng')), website: g('website'),
-    address: g('address') || null, state: g('state') || 'MN', zip: g('zip') || null,
+    address: g('address') || null, state: g('state').toUpperCase(), zip: g('zip') || null,
     patio: form.get('patio') ? 1 : 0, rooftop: form.get('rooftop') ? 1 : 0,
     skyway: form.get('skyway') ? 1 : 0,
     price: g('price') ? Number(g('price')) : null,
@@ -93,8 +93,8 @@ export function barFromForm(form, slug, before) {
   };
   if (!SLUG_RE.test(slug || '')) errors.push('Slug must be kebab-case (a-z, 0-9, dashes).');
   if (!bar.name) errors.push('Name is required.');
-  if (!CITIES[bar.city]) errors.push(`Unknown city slug "${bar.city}" — register it in src/lib/data.js first.`);
-  if (!HOODS[bar.neighborhood]) errors.push(`Unknown neighborhood slug "${bar.neighborhood}" — register it in src/lib/data.js first.`);
+  try { Object.assign(bar, storageLocation(bar)); }
+  catch (err) { errors.push(err.message); }
   if (!Number.isFinite(bar.lat) || !Number.isFinite(bar.lng) || !bar.lat || !bar.lng)
     errors.push('lat/lng are required numbers.');
   if (bar.price != null && !(bar.price >= 1 && bar.price <= 4)) errors.push('Price is 1-4.');

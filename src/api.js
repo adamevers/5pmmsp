@@ -6,7 +6,7 @@ export async function barsJson({ env }) {
   const payload = {
     generated: new Date().toISOString(),
     bars: bars.map(b => ({
-      id: b.id, slug: b.slug, name: b.name, hood: b.neighborhood, city: b.city,
+      id: b.id, slug: b.slug, name: b.name, hood: b.neighborhood, city: b.city, state: b.state, metro: b.metro,
       lat: b.lat, lng: b.lng,
       patio: b.patio, rooftop: b.rooftop, skyway: b.skyway, verified: Number(b.check.state === 'current'), check: b.check,
       price: b.price, category: b.category, seating: b.seating, food: b.food,

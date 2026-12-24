@@ -126,3 +126,15 @@ test('only accepted reports queue a recheck and withdraw the claim', async () =>
     } else assert.equal(withdrawal, undefined);
   }
 });
+
+test('admin accepts a blank suburban neighborhood and checks the Como city', () => {
+  const form = new URLSearchParams({ name: 'Pub', city: 'eagan', lat: '45', lng: '-93' });
+  const suburb = barFromForm(form, 'pub');
+  assert.deepEqual(suburb.errors, []);
+  assert.equal(suburb.bar.neighborhood, 'eagan');
+  form.set('city', 'st-paul');
+  form.set('neighborhood', 'como-minneapolis');
+  assert.ok(barFromForm(form, 'pub').errors.length);
+  form.set('neighborhood', 'como-st-paul');
+  assert.equal(barFromForm(form, 'pub').bar.neighborhood, 'como');
+});
