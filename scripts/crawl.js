@@ -40,7 +40,7 @@ export function buildEnv(seed = JSON.parse(readFileSync(new URL('seed/bars.json'
   };
 }
 
-const get = (env, path, init = {}) => worker.fetch(new Request(ORIGIN + path, init), env, { waitUntil() {} });
+export const get = (env, path, init = {}) => worker.fetch(new Request(ORIGIN + path, init), env, { waitUntil() {} });
 
 // ── HTML probing (our own markup, so regex is enough) ──
 const dec = s => s.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
@@ -52,6 +52,8 @@ const metaOf = (h, attr, key) => {
 
 export function probe(html) {
   const links = [...html.matchAll(/<a\b[^>]*?href="([^"]*)"/g)].map(m => dec(m[1]));
+  const nofollow = new Set([...html.matchAll(/<a\b[^>]*>/g)]
+    .filter(m => /rel="[^"]*nofollow/.test(m[0])).map(m => dec(m[0].match(/href="([^"]*)"/)?.[1] ?? '')));
   const jsonld = [];
   const badJsonld = [];
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
@@ -65,9 +67,9 @@ export function probe(html) {
     h1: [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map(m => text(m[1])),
     og: Object.fromEntries(['title', 'description', 'url', 'image', 'image:alt'].map(k => [k, metaOf(html, 'property', 'og:' + k)])),
     twitterImage: metaOf(html, 'name', 'twitter:image'),
-    links, jsonld, badJsonld,
+    links, nofollow, jsonld, badJsonld,
     cards: (html.match(/<article class="card[ "]/g) || []).length,
-    text: text(html.replace(/<script[\s\S]*?<\/script>/g, '')),
+    text: text(html.replace(/<(script|dialog)[\s\S]*?<\/\1>/g, '')),
   };
 }
 
@@ -90,6 +92,13 @@ function jsonldDefects(p, path, page) {
       // Hours must be the venue's regular hours, never the happy-hour windows.
       if (n.openingHoursSpecification && !/Hours/.test(p.text)) out.push(['jsonld-hours-unrendered', 'openingHours without visible Hours row']);
       if (n.telephone && !p.links.some(l => l === `tel:${n.telephone}`)) out.push(['jsonld-mismatch', 'telephone not rendered as a tel: link']);
+      const a = n.address || {};
+      for (const [k, v] of [['streetAddress', a.streetAddress], ['postalCode', a.postalCode], ['telephone', null]])
+        if (v && !p.text.includes(v)) out.push(['jsonld-unrendered', `${k} "${v}" is not visible on the page`]);
+      for (const u of n.sameAs || [])
+        if (!p.links.some(l => l.startsWith(u.split('?')[0]))) out.push(['jsonld-unrendered', `sameAs ${u} is not linked on the page`]);
+      for (const c of n.servesCuisine || [])
+        if (!p.text.includes(c)) out.push(['jsonld-unrendered', `cuisine "${c}" is not visible`]);
       if (n.description && n.description !== p.desc) out.push(['jsonld-mismatch', 'description != meta description']);
       if (page.closed && n.openingHoursSpecification) out.push(['jsonld-closed', 'closed venue has opening hours']);
     }
@@ -113,6 +122,9 @@ function jsonldDefects(p, path, page) {
 export async function crawl(env = buildEnv()) {
   const defects = []; // {url, code, detail}
   const bad = (url, code, detail) => defects.push({ url, code, detail });
+  // Advisory only (long titles are SERP-truncated, not broken): reported, never fail the run.
+  const warnings = [];
+  const warn = (url, code, detail) => warnings.push({ url, code, detail });
   const pages = new Map(); // path → page record
 
   const fetchPage = async path => {
@@ -147,6 +159,7 @@ export async function crawl(env = buildEnv()) {
   const seen = new Set();
   const inbound = new Map(); // path → count of links
   const paramLinks = new Set();
+  const unfollowed = new Set();
   while (queue.length) {
     const path = queue.shift();
     if (seen.has(path)) continue;
@@ -155,12 +168,17 @@ export async function crawl(env = buildEnv()) {
     for (const href of rec.links || []) {
       if (!href.startsWith('/') || href.startsWith('//')) continue;
       const u = new URL(href, ORIGIN);
-      if (u.search) paramLinks.add(u.pathname + u.search);
+      if (u.search) {
+        paramLinks.add(u.pathname + u.search);
+        // Filter-state links are an unbounded URL space (plan links embed the clock): don't invite crawling.
+        if (!rec.nofollow.has(href) && !/^\/bar\//.test(u.pathname)) unfollowed.add(href);
+      }
       inbound.set(u.pathname, (inbound.get(u.pathname) || 0) + 1);
       if (!seen.has(u.pathname) && !u.pathname.startsWith('/admin')) queue.push(u.pathname);
     }
   }
 
+  if (unfollowed.size) bad('(site-wide)', 'param-link-follow', `${unfollowed.size} filter links lack rel=nofollow, e.g. ${[...unfollowed][0]}`);
   const indexable = new Set();
   for (const [path, r] of pages) {
     if (r.status >= 300 && r.status < 400) { bad(path, 'redirect', `${r.status} → ${r.location}`); continue; }
@@ -171,10 +189,13 @@ export async function crawl(env = buildEnv()) {
     if (!r.html) continue;
     const noindex = /noindex/.test(r.robots || '') || /noindex/.test(r.xrobots || '');
     if (!noindex) indexable.add(path);
+    // A list of one is the bar page again under another URL.
+    if (!noindex && r.jsonld.some(n => n['@type'] === 'CollectionPage') && r.cards < 2)
+      bad(path, 'thin-indexable', `${r.cards} bar`);
     if (!r.title) bad(path, 'title-missing', '');
     if (!r.desc) bad(path, 'description-missing', '');
-    if (r.title && r.title.length > 70) bad(path, 'title-long', `${r.title.length} chars`);
-    if (r.desc && r.desc.length > 200) bad(path, 'description-long', `${r.desc.length} chars`);
+    if (r.title && r.title.length > 70) warn(path, 'title-long', `${r.title.length} chars`);
+    if (r.desc && r.desc.length > 200) warn(path, 'description-long', `${r.desc.length} chars`);
     if (r.h1.length !== 1) bad(path, 'h1-count', `${r.h1.length} h1`);
     else if (/^5PM\s*MSP$/i.test(r.h1[0].replace(/\s|&nbsp;|\u00a0/g, '')) && path !== '/') bad(path, 'h1-brand-only', 'h1 is the wordmark');
     if (r.canonicals.length !== 1) bad(path, 'canonical-count', `${r.canonicals.length}`);
@@ -225,6 +246,12 @@ export async function crawl(env = buildEnv()) {
     else if (!noindex) bad(p, 'query-indexable', 'filtered URL has no noindex');
     if (r.canonicals[0] && r.canonicals[0].includes('?')) bad(p, 'query-canonical', r.canonicals[0]);
   }
+  // Trailing-slash twins serve the same page; they must canonicalize to the plain path.
+  for (const p of ['/nordeast/', '/friday/', '/bar/como-tap/', '/como-st-paul/']) {
+    const r = await fetchPage(p);
+    const want = ORIGIN + p.slice(0, -1);
+    if (r.status !== 200 || r.canonicals[0] !== want) bad(p, 'slash-canonical', `${r.status} canonical ${r.canonicals[0]}`);
+  }
   for (const p of ['/admin', '/admin/login', '/api/bars.json']) {
     const r = await fetchPage(p);
     const ok = /noindex/.test(r.xrobots || '') || /noindex/.test(r.robots || '')
@@ -251,9 +278,9 @@ export async function crawl(env = buildEnv()) {
     counts: {
       crawled: pages.size, indexable: indexable.size, sitemapUrls: smPaths.length, byKind,
       noindexCrawled: [...pages.values()].filter(r => r.html && r.status === 200 && !indexable.has(r.path)).length,
-      linksWithQuery: paramLinks.size, defects: defects.length, defectsByCode: codes,
+      linksWithQuery: paramLinks.size, defects: defects.length, defectsByCode: codes, warnings: warnings.length,
     },
-    defects,
+    defects, warnings,
   };
 }
 
@@ -263,6 +290,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else {
     console.log(JSON.stringify(report.counts, null, 2));
     for (const d of report.defects.slice(0, 60)) console.log(`${d.code.padEnd(22)} ${d.url}  ${d.detail}`);
+    for (const w of report.warnings.slice(0, 10)) console.log(`warn ${w.code.padEnd(17)} ${w.url}  ${w.detail}`);
     if (report.defects.length > 60) console.log(`… ${report.defects.length - 60} more (--json)`);
   }
   process.exitCode = report.defects.length ? 1 : 0;

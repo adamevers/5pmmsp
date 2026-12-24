@@ -1,17 +1,20 @@
 // /sitemap.xml + /robots.txt
 import { hoodCounts, CITIES } from './lib/data.js';
-import { DAY_SLUGS } from './pages.js';
+import { DAY_SLUGS, MIN_INDEXABLE_BARS } from './pages.js';
 
 export async function sitemap({ env }) {
-  const bars = await env.DB.prepare('SELECT slug FROM bars WHERE closed = 0 ORDER BY slug').all();
+  const bars = await env.DB.prepare('SELECT slug, city FROM bars WHERE closed = 0 ORDER BY slug').all();
   const hoods = await hoodCounts(env.DB);
-  // Only list cities that actually have bars — a 404 in the sitemap is a
-  // crawl-budget leak and an avoidable Search Console error.
-  const cities = new Set(hoods.map(h => h.city).filter(c => CITIES[c]));
+  // List pages with one bar duplicate that bar's page and are noindex (see
+  // MIN_INDEXABLE_BARS), so they stay out of the sitemap too. A 404 in the
+  // sitemap is a crawl-budget leak and an avoidable Search Console error.
+  const perCity = {};
+  for (const b of bars.results) perCity[b.city] = (perCity[b.city] || 0) + 1;
+  const cities = Object.keys(perCity).filter(c => CITIES[c] && perCity[c] >= MIN_INDEXABLE_BARS);
   const urls = [...new Set([
-    '/', ...[...cities].map(c => `/${c}`),
+    '/', ...cities.map(c => `/${c}`),
     '/como',
-    ...hoods.map(h => `/${h.slug}`),
+    ...hoods.filter(h => h.count >= MIN_INDEXABLE_BARS).map(h => `/${h.slug}`),
     ...DAY_SLUGS.map(d => `/${d}`),
     ...bars.results.map(b => `/bar/${b.slug}`),
     '/submit', '/neighborhoods', '/privacy',

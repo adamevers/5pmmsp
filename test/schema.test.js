@@ -12,13 +12,14 @@ test('maskDays maps bit0=Mon in week order', () => {
   assert.deepEqual(maskDays(0), []);
 });
 
-test('hhmm formats minutes, clamping end-of-day to 23:59', () => {
+test('hhmm formats minutes; end-of-day is midnight 00:00', () => {
   assert.equal(hhmm(0), '00:00');
   assert.equal(hhmm(540), '09:00');
   assert.equal(hhmm(1020), '17:00');
   assert.equal(hhmm(1290), '21:30');
-  // Our data uses 1440 for "closes at midnight"; schema.org has no 24:00.
-  assert.equal(hhmm(1440), '23:59');
+  // Our data uses 1440 for "closes at midnight"; schema.org has no 24:00, and
+  // closes < opens already means "next day".
+  assert.equal(hhmm(1440), '00:00');
 });
 
 test('openingHours emits one spec per window and drops empty masks', () => {
@@ -29,8 +30,10 @@ test('openingHours emits one spec per window and drops empty masks', () => {
   assert.equal(out.length, 1);
   assert.equal(out[0]['@type'], 'OpeningHoursSpecification');
   assert.equal(out[0].opens, '11:00');
-  assert.equal(out[0].closes, '23:59');
+  assert.equal(out[0].closes, '00:00');
   assert.equal(out[0].dayOfWeek.length, 5);
+  // A window covering the whole day can't be 00:00 → 00:00.
+  assert.equal(openingHours([{ dow_mask: 1, start_min: 0, end_min: 1440 }])[0].closes, '23:59');
 });
 
 test('openingHours keeps closes < opens for windows past midnight', () => {
@@ -66,7 +69,7 @@ test('barJsonLd includes price, hours, cuisine, amenities and both profiles', ()
   assert.deepEqual(j.servesCuisine, ['American', 'Burgers']);
   assert.equal(j.amenityFeature.length, 1);
   assert.equal(j.amenityFeature[0].name, 'Outdoor patio');
-  assert.deepEqual(j.sameAs, ['https://example.com', 'https://www.instagram.com/testbar']);
+  assert.deepEqual(j.sameAs, ['https://example.com/']); // instagram isn't shown on the page
   assert.match(j.hasMap, /^https:\/\/www\.google\.com\/maps/);
 });
 
@@ -211,4 +214,15 @@ test('every hand-written blurb is real prose, not a stub', () => {
     assert.ok(text.length > 60, `${slug} blurb is too short`);
     assert.ok(!text.includes('—'), `${slug} blurb uses an em dash`);
   }
+});
+
+test('barJsonLd keeps regular hours apart from deal windows and never claims reviews', () => {
+  const j = barJsonLd({
+    name: 'Test Bar', slug: 'test-bar', city: 'minneapolis', lat: 1, lng: 2, price: 2,
+    hours: [{ dow_mask: 127, start_min: 660, end_min: 120 }],
+    hh: [{ dow_mask: 31, start_min: 900, end_min: 1080, deals: '$2 off' }],
+  });
+  assert.deepEqual(j.openingHoursSpecification.map(s => [s.opens, s.closes]), [['11:00', '02:00']]);
+  assert.ok(!JSON.stringify(j).includes('15:00'), 'happy-hour window leaked into opening hours');
+  for (const k of ['review', 'aggregateRating', 'offers']) assert.ok(!(k in j), k);
 });

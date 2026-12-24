@@ -163,8 +163,8 @@ test('detail page carries the state and shows the matching offer for the window'
 
 test('controls work without JS: rail links, GET form, Apply and Clear', async () => {
   const html = await page('/north-loop' + PLAN + '&price=2&saved=1');
-  assert.match(html, /<a href="\/north-loop\?view=open&amp;price=2&amp;saved=1" data-st="open">Open Now<\/a>/);
-  assert.match(html, /<a href="\/north-loop\?price=2&amp;saved=1" data-st="all">All<\/a>/);
+  assert.match(html, /<a href="\/north-loop\?view=open&amp;price=2&amp;saved=1" rel="nofollow" data-st="open">Open Now<\/a>/);
+  assert.match(html, /<a href="\/north-loop\?price=2&amp;saved=1" rel="nofollow" data-st="all">All<\/a>/);
   assert.match(html, /<form class="filterform" method="get" action="\/north-loop"/);
   assert.match(html, /<input type="hidden" name="view" value="plan">/);
   assert.match(html, /<input type="checkbox" name="price" value="2" checked>/);
