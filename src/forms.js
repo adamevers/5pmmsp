@@ -1,7 +1,7 @@
 // POST handlers: submit (new bar), report (change), subscribe (newsletter).
 // All Turnstile-verified server-side + honeypot ('website2' must be empty).
 
-async function turnstileOk(request, form, env) {
+export async function turnstileOk(request, form, env) {
   const token = form.get('cf-turnstile-response');
   // Newsletter form (in the footer of every page) skips the widget; honeypot +
   // rate-limited endpoint carry it. Widget forms must present a token.

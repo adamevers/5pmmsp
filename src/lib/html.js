@@ -40,7 +40,7 @@ function jsonldTags(jsonld) {
   ).join('\n');
 }
 
-export function layout({ title, desc, path = '/', body, jsonld = null, includeAppJs = true, wide = false, ogImage = '/og.png', noindex = false, brandH1 = false }) {
+export function layout({ title, desc, path = '/', body, jsonld = null, includeAppJs = true, wide = false, ogImage = '/og.png', noindex = false, brandH1 = false, tracker = true }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -66,7 +66,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=17">
+<link rel="stylesheet" href="/style.css?v=18">
 ${jsonldTags(jsonld)}
 </head>
 <body>
@@ -99,8 +99,8 @@ ${body}
 </footer>
 </div>
 ${includeAppJs ? '<script type="module" src="/app.js?v=16"></script>' : ''}
-<!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
-<script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
+${tracker ? `<!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
+<script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>` : ''}
 </body>
 </html>`;
 }
