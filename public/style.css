@@ -120,29 +120,57 @@ header .tag b{color:var(--enamel);font-weight:500}
 .card{position:relative;background:var(--enamel);color:var(--ink);border-radius:12px;padding:16px 18px;
       margin-bottom:14px;border:3px solid #B8AD98;box-shadow:0 5px 0 rgba(0,0,0,.3);overflow:hidden}
 .card.active{border-color:var(--cap-red)}
-.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.card h3{font:800 24px/1.03 "Big Shoulders Display";letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
+.card h3{font:800 24px/1.05 "Big Shoulders Display";letter-spacing:.03em;text-transform:uppercase;color:var(--ink);
+      overflow-wrap:break-word;hyphens:manual}
 .card h3 a{text-decoration:none}
-.card .dist{font:500 12px "IBM Plex Mono";color:var(--cap-red);white-space:nowrap}
+/* place + optional distance share one line; both wrap whole words */
+.card .where{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:6px}
+.card .where .loc{margin-top:0;min-width:0}
+.card .dist{font:600 12px "IBM Plex Mono";color:#A8281F}
+/* selected / live window, then the deal it carries */
+.card .when{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:10px;font:600 15px/1.35 "IBM Plex Mono"}
+.card .when [data-status]{margin:0;text-align:left;font-size:15px}
+.card .when [data-status]:empty{display:none}
+.card .when .more,.card .when .hh-none{font:500 12px/1.4 "IBM Plex Mono";color:#5C544A}
+.card .meta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:12px;font:600 12px/1.2 "IBM Plex Mono"}
+.card .meta .price{margin-top:0;font-size:14px}
+.card .meta .warn{color:#5C544A}
+.card .deal{overflow-wrap:break-word}
+.card .deal:not([hidden])+.deal--match{margin-top:6px}
+/* a deal we have not confirmed recently reads as provisional */
+.card:not([data-check="current"]) .deal:not(.deal--match){background:rgba(38,34,28,.06);border-left-style:dashed;border-left-color:#8A5A12}
+/* actions: 44px targets, above the stretched card link */
+.card-acts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px;position:relative;z-index:2}
+.card .act-btn,.card .fav{display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;
+      padding:0 6px;border-radius:8px;border:1px solid rgba(38,34,28,.28);background:transparent;color:var(--ink);
+      font:600 12px/1 "IBM Plex Mono";letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+/* Directions + Details share the first row; Save / Share / Report sit under, icon over label */
+.card .act-btn.dir,.card .act-btn:nth-child(2){grid-column:span 3}
+.card .fav,.card .act-btn:nth-child(4),.card .act-btn:nth-child(5){grid-column:span 2;flex-direction:column;gap:3px;min-height:48px;font-size:11px}
+.card .act-btn.dir{border-color:var(--ink);background:var(--ink);color:var(--enamel)}
+.card .act-btn .ico{color:currentColor}
+.card .act-btn:hover,.card .fav:hover{border-color:var(--cap-red)}
+.card .act-btn:focus-visible,.card .fav:focus-visible,.card .deal-check a:focus-visible{outline:3px solid var(--cap-red);outline-offset:2px}
+.card-link:focus-visible{outline:none}
+.card--link .card-link:focus-visible::after{outline:3px solid var(--cap-red);outline-offset:-5px;border-radius:9px}
 /* cream-card internals — the shared pill/price/kv classes stay dark for the bar page */
 .card .chip{border-color:rgba(38,34,28,.22);color:#5C544A}
 .card .chip.verified{border-color:var(--brew-green);color:var(--brew-green)}
 .card .chip.cat{border-color:#C99A3A;color:#8A5A12}
-.card .chip.unknown{border-color:rgba(38,34,28,.22);color:#7A6F5D}
+.card .chip.unknown{border-color:rgba(38,34,28,.22);color:#5C544A}
 .card .flag{color:#6B6250}
-.card .price .on{color:#B26B00}
-.card .price .off{color:#C9BDA6}
-.card .loc{color:#7A6F5D}
-.card .kv .k{color:#7A6F5D}
-.card .kv .is-open{color:var(--brew-green)}
-.card .kv .is-closed{color:var(--cap-red)}
-.card .hh-pill{color:var(--brew-green);background:rgba(46,107,79,.12);border-color:rgba(46,107,79,.5);box-shadow:none}
-.card .hh-none{color:#7A6F5D}
+.card .price .on{color:#8A5A12}
+.card .price .off{color:#B8AD98}
+.card .loc{color:#5C544A}
+.card .is-open{color:var(--brew-green);font:600 12px "IBM Plex Mono"}
+.card .is-closed{color:#A8281F;font:600 12px "IBM Plex Mono"}
+.card .hh-none{color:#5C544A}
 .card .deal{color:var(--ink);background:rgba(200,50,43,.09)}
 .card .now{color:var(--brew-green)}
-.card .next{color:#7A6F5D}
-.card .fav{color:#9A8F7A}
-.card .fav[aria-pressed="true"]{color:var(--cap-red)}
+.card .next{color:#5C544A}
+.card .fav{color:#5C544A}
+.card .fav[aria-pressed="true"]{color:#A8281F}
+.card .fav[aria-pressed="true"] .ico{fill:#A8281F;stroke:#A8281F}
 
 /* pills row — verified / category / flags (outlined, high-contrast on dark) */
 .pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:11px}
@@ -171,7 +199,6 @@ header .tag b{color:var(--enamel);font-weight:500}
 
 .deal{font:500 13px/1.5 "IBM Plex Mono";color:var(--enamel);margin-top:12px;padding:9px 12px;
       background:rgba(200,50,43,.10);border-left:3px solid var(--cap-red);border-radius:0 6px 6px 0}
-.card-foot{display:flex;align-items:center;margin-top:12px}
 .now{font:500 12px "IBM Plex Mono";color:#8FD6B0;margin-left:auto;text-transform:none}
 .now::before{content:"● "}
 .next{font:500 12px "IBM Plex Mono";color:var(--dim);margin-left:auto;text-transform:none}
@@ -229,7 +256,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 .reset{font:600 12px/1 "IBM Plex Mono";letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
       padding:12px 6px;text-decoration:underline}
 .empty .reset{padding-left:0;color:var(--filament)}
-.card .plan{font:500 12px "IBM Plex Mono";color:var(--ink);margin-left:auto;text-align:right}
+.card .plan{font:600 15px "IBM Plex Mono";color:var(--ink)}
 .card .plan::before{content:"◷ "}
 .plan-note{background:var(--night-2);border:1px solid var(--filament);border-radius:10px;padding:12px 14px;margin:0 0 12px;
       display:grid;gap:4px;font:400 14px/1.5 Archivo;color:var(--enamel)}
@@ -265,8 +292,7 @@ header .tag b{color:var(--enamel);font-weight:500}
      color:var(--enamel);border:1px solid #2E3F60;background:rgba(34,48,76,.35)}
 .daylinks a:hover{border-color:var(--filament);color:var(--filament)}
 
-/* favorite heart + share/info controls (raised above the card stretched-link) */
-.top-right{display:flex;align-items:center;gap:8px;position:relative;z-index:2}
+/* favorite heart + share/info controls */
 .fav,.act{background:none;border:0;cursor:pointer;padding:4px;color:var(--dim);line-height:0;border-radius:8px}
 /* heart tally sits beside the icon; empty span collapses when the count is 0 */
 .fav{display:inline-flex;align-items:center;gap:5px}
@@ -279,6 +305,8 @@ header .tag b{color:var(--enamel);font-weight:500}
 .card .chip.recheck{color:#87410D;border-color:currentColor}
 .deal-check{font:500 13px/1.6 "Archivo",sans-serif;margin:10px 0;color:var(--dim)}
 .card .deal-check{color:#5C544A}
+/* 44px tap area for the source link without growing the line */
+.card .deal-check a{display:inline-block;padding:12px 4px;margin:-12px -4px}
 .deal-check a{position:relative;z-index:2;color:inherit;text-decoration:underline;text-underline-offset:3px}
 
 /* whole-card tap target (stretched link) */
@@ -286,8 +314,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 .card--link .card-link{text-decoration:none}
 .card--link .card-link::after{content:"";position:absolute;inset:0;z-index:1}
 .card--link:active{transform:translateY(1px)}
-.card--link .pills,.card--link .kv,.card--link .deal,.card--link .loc,
-.card--link .price,.card--link .card-foot{position:relative;z-index:0}
+.card--link .where,.card--link .when,.card--link .deal,.card--link .meta{position:relative;z-index:0}
 
 /* ── bar detail ── */
 .bar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:14px 0 4px}

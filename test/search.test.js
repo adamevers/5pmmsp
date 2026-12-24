@@ -157,7 +157,9 @@ test('SSR: labeled field, counts, order, and no-JS GET form keeps filters', asyn
 
 test('SSR: deal match line, unmatched query and actionable empty state', async () => {
   const oy = await page('/?q=oysters');
-  assert.match(oy, /data-deal-match>Deal match: [^<]*[Oo]yster/);
+  // The deal line already carries the oyster text, so the match line must not repeat it (MSP-10).
+  assert.match(oy, /data-deal>[^<]*[Oo]yster/);
+  assert.doesNotMatch(oy, /data-deal-match>Deal match:/);
   const none = await page('/?q=zzqxv');
   assert.match(none, /<b data-count aria-live="polite">0 bars<\/b>/);
   assert.match(none, /No bars match “zzqxv”\. Check the spelling/);

@@ -1,6 +1,6 @@
 import { webUrl } from './lib/verification.js';
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
-import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel, fitTitle } from './lib/html.js';
+import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel, directionsQuery, fitTitle } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
@@ -550,9 +550,7 @@ export async function barPage({ env, params, url, ctx }) {
     ...shown.map(h => `${fmtDows(h.dow_mask)}: ${fmtWindow(h)}${h.deals ? ' · ' + emojify(h.deals) : ''}`),
     fullAddr,
   ].filter(Boolean).join('\n') + `\n\n${shareUrl}`;
-  const dirQ = encodeURIComponent(fullAddr
-    ? `${bar.name}, ${fullAddr}`
-    : `${bar.name}, ${cityName(bar.city)} ${bar.state || 'MN'}`);
+  const dirQ = directionsQuery(bar);
   // Meta description: lead with the actual window + deal, which is what the
   // search result is being clicked for. Trimmed to a sane SERP length.
   const windowSummary = shown.length

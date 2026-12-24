@@ -98,7 +98,7 @@ ${body}
   Your location never leaves your phone.</p>
 </footer>
 </div>
-${includeAppJs ? '<script type="module" src="/app.js?v=15"></script>' : ''}
+${includeAppJs ? '<script type="module" src="/app.js?v=16"></script>' : ''}
 <!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
 <script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
 </body>
@@ -191,8 +191,8 @@ export function checkDetails(bar) {
 }
 
 /** Heart/favorite toggle (client-persisted). */
-export const favBtn = (bar, n = 0) =>
-  `<button class="fav" data-fav="${esc(bar.slug)}" aria-label="Save ${esc(bar.name)}" aria-pressed="false">${icon('heart')}<span class="fav-n" data-fav-n>${n > 0 ? n : ''}</span></button>`;
+export const favBtn = (bar, n = 0, text = '') =>
+  `<button class="fav" data-fav="${esc(bar.slug)}" aria-label="Save ${esc(bar.name)}" aria-pressed="false">${icon('heart')}${text ? `<span class="act-lbl">${text}</span>` : ''}<span class="fav-n" data-fav-n>${n > 0 ? n : ''}</span></button>`;
 
 /** Category outline chip. */
 export function attrChips(bar) {
@@ -205,7 +205,7 @@ export function priceMarks(n) {
   if (!(n >= 1 && n <= 4)) return '';
   let s = '';
   for (let i = 1; i <= 4; i++) s += `<span class="${i <= n ? 'on' : 'off'}">$</span>`;
-  return `<span class="price">${s}</span>`;
+  return `<span class="price" role="img" aria-label="Price tier ${n} of 4"><span aria-hidden="true">${s}</span></span>`;
 }
 
 /** Patio / rooftop / skyway flags as outline pills (same as the other chips). */
@@ -215,32 +215,59 @@ export const barFlags = bar => [
   bar.skyway ? '<span class="chip">❄ skyway</span>' : '',
 ].join('');
 
+/** Full address (or city fallback) for a maps destination; shared by card and detail page. */
+export const directionsQuery = bar => encodeURIComponent(bar.address
+  ? `${bar.name}, ${bar.address}, ${cityName(bar.city)}, ${bar.state || 'MN'}${bar.zip ? ' ' + bar.zip : ''}`
+  : `${bar.name}, ${cityName(bar.city)} ${bar.state || 'MN'}`);
+
+const actionLink = (cls, label, ico, text, attrs) =>
+  `<a class="act-btn ${cls}" aria-label="${esc(label)}" ${attrs}>${icon(ico)}<span class="act-lbl">${text}</span></a>`;
+
+/**
+ * Card order (MSP-10): name, place + distance, selected/live window, deal,
+ * then secondary meta (open, freshness, price, category, amenities), then actions.
+ * Full schedules and seating live on the bar page.
+ */
 export function barCard(bar, now, { showHood = true, dist = true, link = true, state = null, qs = '' } = {}) {
   const moment = state ? momentOf(state, now) : now;
-  const { windows, shown, attrs, pills, warning, label } = schedule(bar, now, moment);
+  const { windows, shown, attrs, warning, label } = schedule(bar, now, moment);
   const st = state?.view === 'plan' ? describe(windows, now, state) : windowStatus(windows, now);
   const active = st.cls === 'now';
   const hidden = state && !barMatches(bar, state, now);
+  const path = `/bar/${bar.slug}`;
   const title = link
-    ? `<a class="card-link" ${keepAttrs(`/bar/${bar.slug}`, qs)}>${esc(bar.name)}</a>`
+    ? `<a class="card-link" ${keepAttrs(path, qs)}>${esc(bar.name)}</a>`
     : esc(bar.name);
-  const hhPills = pills || '<span class="hh-none">not on file</span>';
-  const hoursRow = `<div class="kv"><span class="k">Hours</span><span class="v">${label} ${warning}</span></div>`;
+  // Advertised-only times (no confirmed window) stay labelled as unconfirmed.
+  const adv = !windows.length && shown[0]
+    ? `<span class="hh-none">Advertised ${fmtDows(shown[0].dow_mask)} ${fmtWindow(shown[0])}, unconfirmed</span>`
+    : !windows.length ? '<span class="hh-none">Times not on file</span>' : '';
+  const more = shown.length > 1 ? `<span class="more">+${shown.length - 1} more on details</span>` : '';
   const deal = windows.length ? st.deal : shown[0]?.deals;
   const dealHit = state?.q ? scoreBar(barSearch(bar), parseQuery(state.q)).deal : null;
+  const dealText = dealHit && dealHit !== deal ? dealHit : '';   // never repeat the deal line
   const check = checkOf(bar);
   const loc = esc(showHood || !bar.neighborhood ? placeLabel(bar, ' · ') : cityName(bar.city));
+  const meta = [label, warning && `<span class="warn">${esc(warning)}</span>`, trustChip(bar), priceMarks(bar.price), attrChips(bar), barFlags(bar)].filter(Boolean).join('');
+  const dq = directionsQuery(bar);
+  const n = esc(bar.name);
+  const acts = [
+    actionLink('dir', `Directions to ${bar.name}`, 'pin', 'Directions',
+      `data-lat="${bar.lat}" data-lng="${bar.lng}" data-q="${dq}" href="https://www.google.com/maps/search/?api=1&query=${dq}" target="_blank" rel="noopener noreferrer"`),
+    link ? actionLink('', `Details for ${bar.name}`, 'info', 'Details', keepAttrs(path, qs)) : '',
+    favBtn(bar, 0, 'Save'),
+    link ? actionLink('', `Share ${bar.name}`, 'share', 'Share', `data-share data-title="${n}" data-keep="${path}" data-hash="#share" href="${path}#share"`) : '',
+    link ? actionLink('', `Report a change for ${bar.name}`, 'flag', 'Report', `data-keep="${path}" data-hash="#report" href="${path}#report"`) : '',
+  ].join('');
   return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}"${hidden ? ' hidden' : ''} data-check="${check.state}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-s="${esc(JSON.stringify(barSearchData(bar)))}" data-price="${bar.price ?? ''}" data-cat="${esc(bar.category ?? '')}"${bar.patio ? ' data-patio' : ''}${bar.rooftop ? ' data-rooftop' : ''}${check.state === 'current' ? ' data-verified' : ''} ${attrs}>
-  <div class="top"><h3>${title}</h3><div class="top-right">${dist ? '<span class="dist" data-dist hidden></span>' : ''}${favBtn(bar)}</div></div>
-  <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
-  ${priceMarks(bar.price)}
-  <p class="loc">${loc}</p>
-  <div class="kv"><span class="k">Happy Hr</span><span class="v">${hhPills}</span></div>
-  ${hoursRow}
+  <h3>${title}</h3>
+  <div class="where"><p class="loc">${loc}</p>${dist ? '<span class="dist" data-dist hidden></span>' : ''}</div>
+  <p class="when"><span class="${st.cls}" data-status>${esc(st.text)}</span>${adv}${more}</p>
   <p class="deal" data-deal${deal ? '' : ' hidden'}>${esc(deal)}</p>
+  <p class="deal deal--match" data-deal-match${dealText ? '' : ' hidden'}>${dealText ? 'Deal match: ' + esc(dealText) : ''}</p>
+  <div class="meta">${meta}</div>
   ${checkDetails(bar)}
-  <p class="deal deal--match" data-deal-match${dealHit ? '' : ' hidden'}>${dealHit ? 'Deal match: ' + esc(dealHit) : ''}</p>
-  <div class="card-foot"><span class="${st.cls}" data-status>${esc(st.text)}</span></div>
+  <div class="card-acts">${acts}</div>
 </article>`;
 }
 
