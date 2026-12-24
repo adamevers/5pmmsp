@@ -32,7 +32,7 @@ page, venue price/type, patio, rooftop, verified and saved. Unverified listings 
 A matching card shows `Offer match:` with the original clause(s) and the window (and the parsed price when a deal limit is set).
 Ambiguous words (`bottles`, `cans`, `tea`, `seltzer`, `pitchers`…) with nothing definite beside them become generic *drink*
 and are flagged. **Admin → Review offer tags** (`/admin/offers`) lists those windows plus copy with no recognised offer or an
-unclassified price; set *Offer tags* on the window in the bar editor (`migrations/0012_offer_tags.sql`, `happy_hours.offer_tags`).
+unclassified price; set *Offer tags* on the window in the bar editor (`migrations/0013_offer_tags.sql`, `happy_hours.offer_tags`).
 Tags only settle ambiguity; they do not touch deal text, sources or verification. Run `wrangler d1 migrations apply` before deploying.
 
 ## Checks

@@ -1,6 +1,7 @@
 // JSON-LD builders. Kept out of pages.js so the shapes stay unit-testable.
 // Only markup that matches something visible on the page belongs here.
 import { CITIES, priceLabel } from './data.js';
+import { webUrl } from './verification.js';
 
 const SCHEMA_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -9,12 +10,9 @@ export function maskDays(mask) {
   return SCHEMA_DAYS.filter((_, i) => (mask & (1 << i)) !== 0);
 }
 
-/**
- * Minutes-since-midnight → "15:00". Our data uses 1440 for "closes at
- * midnight"; schema.org has no 24:00, so clamp to 23:59.
- */
+/** Minutes-since-midnight → "15:00". 1440 is midnight: "00:00". */
 export function hhmm(min) {
-  const m = min >= 1440 ? 1439 : Math.max(0, min);
+  const m = Math.max(0, min) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
@@ -30,7 +28,8 @@ export function openingHours(windows) {
       '@type': 'OpeningHoursSpecification',
       dayOfWeek: maskDays(w.dow_mask),
       opens: hhmm(w.start_min),
-      closes: hhmm(w.end_min),
+      // Opens at 00:00 and runs to midnight is a full day: 00:00→00:00 would read as empty.
+      closes: w.start_min === 0 && w.end_min >= 1440 ? '23:59' : hhmm(w.end_min),
     }));
 }
 
@@ -47,10 +46,8 @@ export function barJsonLd(bar, { description } = {}) {
   if (bar.address) address.streetAddress = bar.address;
   if (bar.zip) address.postalCode = bar.zip;
 
-  const sameAs = [
-    bar.website,
-    bar.instagram ? `https://www.instagram.com/${bar.instagram}` : null,
-  ].filter(Boolean);
+  // Only the website: it's the one profile link the page itself shows.
+  const sameAs = [webUrl(bar.website)?.href].filter(Boolean);
 
   const cuisines = String(bar.food || '').split(',').map(s => s.trim()).filter(Boolean);
 

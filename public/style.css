@@ -31,6 +31,7 @@ header .home{text-decoration:none;display:block}
 .cap span{font:800 13px/1 "Big Shoulders Display";transform:rotate(-45deg);border:2px solid var(--enamel);
      padding:8px 6px;letter-spacing:.02em}
 .cap span i{display:block;transform:rotate(45deg);font-style:normal}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .wordmark{font:800 clamp(48px,14vw,72px)/0.92 "Big Shoulders Display";letter-spacing:.015em;color:var(--filament)}
 .wordmark .l{opacity:.18;animation:bulb 1.1s ease-out both}
 .wordmark .l:nth-child(1){animation-delay:.0s}.wordmark .l:nth-child(2){animation-delay:.35s}
@@ -110,7 +111,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 
 /* ── section labels ── */
 .rail-label{display:flex;align-items:baseline;gap:10px;margin:24px 0 12px}
-.rail-label h2{font:800 26px/1 "Big Shoulders Display";letter-spacing:.06em;color:var(--enamel)}
+.rail-label h1,.rail-label h2{font:800 26px/1 "Big Shoulders Display";letter-spacing:.06em;color:var(--enamel)}
 .rail-label .live{width:9px;height:9px;border-radius:50%;background:var(--filament);
      box-shadow:0 0 10px var(--filament);align-self:center}
 .rail-label small{font:400 12px "IBM Plex Mono";color:var(--dim);margin-left:auto}
@@ -159,6 +160,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 
 /* location line */
 .loc{font:500 12px/1.4 "IBM Plex Mono";color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-top:9px}
+.addr{font:400 13px/1.4 "IBM Plex Mono";color:var(--dim);margin-top:4px}
 
 /* label / value rows (card) */
 .kv{display:flex;gap:12px;align-items:baseline;margin-top:12px}
@@ -244,7 +246,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 
 /* neighborhood/city headline: name + amber count + clock */
 .hoodline{display:flex;align-items:baseline;gap:10px;margin:14px 0 12px;flex-wrap:wrap}
-.hoodline h2{font:800 34px/1 "Big Shoulders Display";letter-spacing:.03em;text-transform:uppercase}
+.hoodline h1{font:800 34px/1 "Big Shoulders Display";letter-spacing:.03em;text-transform:uppercase}
 .hoodline em{font:500 12px "IBM Plex Mono";font-style:normal;color:var(--filament)}
 .hoodline time{font:500 12px "IBM Plex Mono";color:var(--dim);margin-left:auto}
 
@@ -291,7 +293,7 @@ header .tag b{color:var(--enamel);font-weight:500}
 
 /* ── bar detail ── */
 .bar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:14px 0 4px}
-.bar-head h2{font:800 34px/1 "Big Shoulders Display";letter-spacing:.03em;text-transform:uppercase}
+.bar-head h1{font:800 34px/1 "Big Shoulders Display";letter-spacing:.03em;text-transform:uppercase}
 .bar-actions{display:flex;gap:6px;flex:none;padding-top:4px}
 .bar-actions .fav,.bar-actions .act{color:var(--enamel)}
 .bar-actions .fav[aria-pressed="true"]{color:var(--cap-red)}

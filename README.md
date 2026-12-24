@@ -14,6 +14,7 @@ Free, no ads, location-aware, built for Minneapolis–St Paul.
 
 ```
 npm test           # smoke + unit tests (node:test)
+npm run crawl      # offline SEO/crawl audit, see docs/msp-15.md
 npm run dev        # wrangler dev (local D1)
 npm run seed:sql   # regenerate seed/seed.sql from seed/bars.json
 ```
@@ -34,7 +35,7 @@ Remote DB: same two d1 commands with `--remote`.
 
 `seed/bars.json` is the reviewable source of truth for the dataset.
 `verified: 1` only when the deal is confirmed on the bar's own website
-with a dated, venue-specific source. See [deal checks](docs/verification.md) for expiry and migration, and
+with a dated, venue-specific source. See [deal checks](docs/verification.md) for expiry and migration, [venue checks](docs/venue-checks.md) for the (inactive) scheduled re-check job, and
 [offer filters](docs/msp-12.md) for how deal copy becomes food/drink/price facets.
 
 `seed/skiplist.json` tracks venues we've already evaluated and intentionally
