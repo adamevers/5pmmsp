@@ -4,7 +4,7 @@
 import { nowInChicago as chicagoNow, isActive, rankBars, windowStatus, fmtWindow } from './time.js';
 import {
   parseFilters, writeFilters, filtersQuery, hasFacets, hasOfferFacet, isDefault, momentOf, matches, describe,
-  offerSupport, nextUp, emptyText, DAY_KEYS, timeParam,
+  offerSupport, nextUp, emptyText, DAY_KEYS, timeParam, planLabel,
 } from './filters.js';
 import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './search.js';
 import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, copyText } from './share.js';
@@ -90,11 +90,15 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, 
       n.textContent = next ? String(next) : '';
     }
     if (state.saved) applyFilters();
+    suggestApi?.refresh();
   });
 
   // ---------- near me ----------
   const container = document.querySelector('[data-cards]');
   const cards = () => container ? [...container.querySelectorAll('.card')] : [];
+  let userPos = null;
+  let mapOn = false, mapApi = null, mapWant = location.hash === '#map';   // mapWant: URL intent, set before the map has loaded
+  let suggestApi = null, geo = 'idle';   // suggestions (MSP-19): geo is 'idle' | 'on' | 'denied'
   let nearSorted = false;   // distance order wins over relevance once Near me ran
   const btn = document.querySelector('[data-nearme]');
   const fallback = document.querySelector('[data-nearme-fallback]');
@@ -105,6 +109,7 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, 
       btn.textContent = '◉ locating…';
       navigator.geolocation.getCurrentPosition(pos => {
         const { latitude: lat, longitude: lng } = pos.coords;
+        userPos = { lat, lng };   // stays in this closure; the map only draws a dot from it
         const R = 3958.8, rad = d => d * Math.PI / 180;
         const dist = (la, lo) => {
           const dLa = rad(la - lat), dLo = rad(lo - lng);
@@ -122,8 +127,11 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, 
         container.removeAttribute('data-ranked');
         nearSorted = true;
         btn.disabled = true;
+        mapApi?.refresh();
+        geo = 'on'; suggestApi?.refresh();
       }, () => {
         btn.textContent = '◉ location unavailable'; btn.disabled = true;
+        geo = 'denied'; suggestApi?.refresh();
       }, { maximumAge: 300000, timeout: 8000 });
     });
   }
@@ -209,6 +217,8 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, 
     if (state.q || lastQ) reorder(now);
     lastQ = state.q;
     updateCount(shown);
+    if (mapOn) mapApi?.update(mapItems());
+    suggestApi?.refresh();
     paintStatus(shown, typing ? 500 : 0);
     const empty = document.querySelector('[data-empty]');
     if (!empty) return;
@@ -271,8 +281,8 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, 
     const url = new URL(location.pathname, location.origin);
     if (new URLSearchParams(location.search).has('subscribed')) url.searchParams.set('subscribed', '1');
     writeFilters(url.searchParams, state);
-    const target = url.pathname + url.search;
-    if (target !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', target);
+    const target = url.pathname + url.search + (mapWant ? '#map' : '');
+    if (target !== location.pathname + location.search + location.hash) history[push ? 'pushState' : 'replaceState'](null, '', target);
     syncControls();
     applyFilters();
   }
@@ -323,10 +333,98 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, nativeShare, 
       e.preventDefault();
       commit({ ...parseFilters('', chicagoNow()), q: state.q });
     }));
-    window.addEventListener('popstate', () => { state = readUrl(); syncControls(); applyFilters(); });
+    window.addEventListener('popstate', () => { state = readUrl(); syncControls(); setMode(location.hash === '#map', { record: false }); applyFilters(); });
     // Normalise odd links (bad values, stray param order) without adding history.
     commit(state, { push: false });
   } else syncControls();
+
+  // ---------- list / map switch ----------
+  // The map script loads on first use. Filters and the list stay in the DOM, so the
+  // pins are read from the visible cards: same deal, time, directions and detail link.
+  const vsw = document.querySelector('[data-viewswitch]');
+  const mapHost = document.querySelector('[data-map]');
+  const mapNote = document.querySelector('[data-map-note]');
+  let mapLoad = null, listScroll = 0;
+  const num = v => (v == null || v === '' ? NaN : Number(v));
+  function mapItems() {
+    return cards().filter(c => !c.hidden).map(c => ({
+      slug: c.dataset.slug, name: c.querySelector('h3').textContent.trim(),
+      lat: num(c.dataset.lat), lng: num(c.dataset.lng),
+      status: c.querySelector('[data-status]')?.textContent.trim() || '', live: c.classList.contains('active'),
+      deal: (() => { const d = c.querySelector('[data-deal]'); return d && !d.hidden ? d.textContent.trim() : ''; })(),
+      dir: c.querySelector('a.dir')?.href || '#', detail: c.querySelector('.card-link')?.href || `/bar/${c.dataset.slug}`,
+    }));
+  }
+  // ---------- suggestions (MSP-19): optional, loaded on first open, all on this device ----------
+  const sgBtn = document.querySelector('[data-suggest-btn]'), sgRoot = document.querySelector('[data-suggest]');
+  if (sgBtn && sgRoot && container) {
+    sgBtn.hidden = false;
+    const items = () => cards().map(c => {
+      const d = c.dataset;
+      return {
+        slug: d.slug, name: c.querySelector('h3').textContent.trim(), windows: schedules.get(c).hh,
+        price: +d.price || 0, category: d.cat, patio: 'patio' in d, rooftop: 'rooftop' in d,
+        check: d.check, lat: num(d.lat), lng: num(d.lng), visible: !c.hidden,
+      };
+    });
+    sgBtn.addEventListener('click', async () => {
+      const open = sgRoot.hidden;
+      sgRoot.hidden = !open;
+      sgBtn.setAttribute('aria-expanded', String(open));
+      if (!open || suggestApi) { suggestApi?.refresh(); return; }
+      try {
+        const { mount } = await import('./suggest-ui.js');
+        let store = null;
+        try { store = localStorage; } catch {}
+        suggestApi = mount({
+          root: sgRoot, storage: store, items, saved: () => favs, geo: () => geo, pos: () => userPos,
+          moment: () => momentOf(state, chicagoNow()),
+          when: () => state.view === 'plan' ? planLabel(state) : 'now',
+          href: slug => cards().find(c => c.dataset.slug === slug)?.querySelector('.card-link')?.href || `/bar/${slug}`,
+        });
+      } catch {
+        sgRoot.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Suggestions could not load. The list below still works.' }));
+      }
+    });
+  }
+  function paintSwitch() {
+    vsw?.querySelectorAll('[data-view-btn]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.viewBtn === 'map') === mapOn)));
+  }
+  async function setMode(wantMap, { record = true } = {}) {
+    if (!vsw || !container || wantMap === mapOn) return;
+    mapWant = wantMap;
+    if (wantMap) {
+      listScroll = window.scrollY;
+      mapNote.hidden = true;
+      try {
+        mapLoad ||= import('/map.js?v=1');
+        const mod = await mapLoad;
+        mapOn = true;
+        container.hidden = true; mapHost.hidden = false;
+        mapApi ||= mod.createMap(mapHost, { getPosition: () => userPos });
+        mapApi.update(mapItems());
+      } catch {
+        mapLoad = null; mapOn = mapWant = false;
+        history.replaceState(null, '', location.pathname + location.search);
+        mapNote.textContent = 'The map could not load. The list has every bar, deal and directions link.';
+        mapNote.hidden = false;
+      }
+    } else {
+      mapOn = false;
+      mapHost.hidden = true; container.hidden = false;
+      window.scrollTo(0, listScroll);
+    }
+    paintSwitch();
+    if (record) commit(state, { push: true });
+  }
+  if (container && vsw && mapHost) {
+    vsw.hidden = false;
+    vsw.addEventListener('click', e => {
+      const b = e.target.closest('[data-view-btn]');
+      if (b) setMode(b.dataset.viewBtn === 'map');
+    });
+    if (location.hash === '#map') setMode(true, { record: false });
+  }
 
   let lastMinute;
   function tick() {

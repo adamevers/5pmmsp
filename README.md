@@ -4,7 +4,7 @@ Twin Cities happy hour finder — [5pmmsp.com](https://5pmmsp.com).
 Free, no ads, location-aware, built for Minneapolis–St Paul.
 
 - **Stack:** Cloudflare Worker (plain JS, zero npm deps) + D1 + static assets.
-  Leaflet (CDN) on the map page only.
+  List / Map switch: `public/map.js` (no library) loads on first Map tap, see [map](docs/msp-13.md).
 - **Design:** "Bottle Cap" — incandescent sign-craft after the Grain Belt sign.
   Tokens + rationale in `docs/plans/2026-07-13-build.md`.
 - **Privacy:** geolocation and distance math are 100% client-side; location is
@@ -39,6 +39,8 @@ with a dated, venue-specific source. See [deal checks](docs/verification.md) for
 [offer filters](docs/msp-12.md) for how deal copy becomes food/drink/price facets.
 
 [Sharing](docs/msp-14.md): list and bar share links, previews and what they leave out.
+
+On-device suggestions (off until `SUGGESTIONS=on`): see [suggestions](docs/msp-19.md).
 
 Owner listing-access requests (off until `OWNER_CLAIMS=on`): see [owner claims](docs/owner-claims.md).
 
