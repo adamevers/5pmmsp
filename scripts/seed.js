@@ -44,8 +44,8 @@ export function emitSql(bars) {
       `  ON CONFLICT(slug) DO UPDATE SET ${updates};\n`;
     sql += `DELETE FROM happy_hours WHERE bar_id = (SELECT id FROM bars WHERE slug = ${q(b.slug)});\n`;
     for (const hh of b.hh) {
-      sql += `INSERT INTO happy_hours (bar_id, dow_mask, start_min, end_min, deals) ` +
-        `SELECT id, ${hh.dow_mask}, ${hh.start_min}, ${hh.end_min}, ${q(hh.deals)} ` +
+      sql += `INSERT INTO happy_hours (bar_id, dow_mask, start_min, end_min, deals, offer_tags) ` +
+        `SELECT id, ${hh.dow_mask}, ${hh.start_min}, ${hh.end_min}, ${q(hh.deals)}, ${hh.offer_tags ? q(hh.offer_tags) : 'NULL'} ` +
         `FROM bars WHERE slug = ${q(b.slug)};\n`;
     }
   }

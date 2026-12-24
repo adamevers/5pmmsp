@@ -3,9 +3,16 @@ import { checkedDate, dealSource } from './verification.js';
 // fields out of a FormData/URLSearchParams. No Workers APIs so node:test can
 // exercise them directly.
 import { TO_CLOSE } from './time.js';
+import { ADMIN_TAGS } from './offers.js';
 import { storageLocation, CATEGORIES } from './data.js';
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // bit 0=Mon
+
+/** Reviewed offer kinds, as a canonical comma list (or null). Unknown words are dropped. */
+export function cleanTags(raw) {
+  const tags = ADMIN_TAGS.filter(t => String(raw ?? '').toLowerCase().split(/[\s,]+/).includes(t));
+  return tags.length ? tags.join(',') : null;
+}
 
 export function minutesFromTime(t) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
@@ -36,7 +43,10 @@ export function parseWindows(form, prefix, { deals = false } = {}) {
     if (!mask || s == null || rawE == null) continue;
     if (deals && !dl) continue;
     const w = { dow_mask: mask, start_min: s, end_min: rawE === 0 ? 1440 : rawE };
-    if (deals) w.deals = dl;
+    if (deals) {
+      w.deals = dl;
+      w.offer_tags = cleanTags(form.get(`${prefix}${i}tags`));
+    }
     out.push(w);
   }
   return out;
