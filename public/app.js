@@ -4,7 +4,7 @@
 import { nowInChicago as chicagoNow, isActive, rankBars, windowStatus, fmtWindow } from './time.js';
 import {
   parseFilters, writeFilters, filtersQuery, hasFacets, hasOfferFacet, isDefault, momentOf, matches, describe,
-  offerSupport, nextUp, emptyText, DAY_KEYS, timeParam,
+  offerSupport, nextUp, emptyText, DAY_KEYS, timeParam, planLabel,
 } from './filters.js';
 import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './search.js';
 
@@ -89,6 +89,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
       n.textContent = next ? String(next) : '';
     }
     if (state.saved) applyFilters();
+    suggestApi?.refresh();
   });
 
   // ---------- near me ----------
@@ -96,6 +97,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
   const cards = () => container ? [...container.querySelectorAll('.card')] : [];
   let userPos = null;
   let mapOn = false, mapApi = null, mapWant = location.hash === '#map';   // mapWant: URL intent, set before the map has loaded
+  let suggestApi = null, geo = 'idle';   // suggestions (MSP-19): geo is 'idle' | 'on' | 'denied'
   let nearSorted = false;   // distance order wins over relevance once Near me ran
   const btn = document.querySelector('[data-nearme]');
   const fallback = document.querySelector('[data-nearme-fallback]');
@@ -125,8 +127,10 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
         nearSorted = true;
         btn.disabled = true;
         mapApi?.refresh();
+        geo = 'on'; suggestApi?.refresh();
       }, () => {
         btn.textContent = '◉ location unavailable'; btn.disabled = true;
+        geo = 'denied'; suggestApi?.refresh();
       }, { maximumAge: 300000, timeout: 8000 });
     });
   }
@@ -213,6 +217,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
     lastQ = state.q;
     updateCount(shown);
     if (mapOn) mapApi?.update(mapItems());
+    suggestApi?.refresh();
     paintStatus(shown, typing ? 500 : 0);
     const empty = document.querySelector('[data-empty]');
     if (!empty) return;
@@ -348,6 +353,38 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
       deal: (() => { const d = c.querySelector('[data-deal]'); return d && !d.hidden ? d.textContent.trim() : ''; })(),
       dir: c.querySelector('a.dir')?.href || '#', detail: c.querySelector('.card-link')?.href || `/bar/${c.dataset.slug}`,
     }));
+  }
+  // ---------- suggestions (MSP-19): optional, loaded on first open, all on this device ----------
+  const sgBtn = document.querySelector('[data-suggest-btn]'), sgRoot = document.querySelector('[data-suggest]');
+  if (sgBtn && sgRoot && container) {
+    sgBtn.hidden = false;
+    const items = () => cards().map(c => {
+      const d = c.dataset;
+      return {
+        slug: d.slug, name: c.querySelector('h3').textContent.trim(), windows: schedules.get(c).hh,
+        price: +d.price || 0, category: d.cat, patio: 'patio' in d, rooftop: 'rooftop' in d,
+        check: d.check, lat: num(d.lat), lng: num(d.lng), visible: !c.hidden,
+      };
+    });
+    sgBtn.addEventListener('click', async () => {
+      const open = sgRoot.hidden;
+      sgRoot.hidden = !open;
+      sgBtn.setAttribute('aria-expanded', String(open));
+      if (!open || suggestApi) { suggestApi?.refresh(); return; }
+      try {
+        const { mount } = await import('./suggest-ui.js');
+        let store = null;
+        try { store = localStorage; } catch {}
+        suggestApi = mount({
+          root: sgRoot, storage: store, items, saved: () => favs, geo: () => geo, pos: () => userPos,
+          moment: () => momentOf(state, chicagoNow()),
+          when: () => state.view === 'plan' ? planLabel(state) : 'now',
+          href: slug => cards().find(c => c.dataset.slug === slug)?.querySelector('.card-link')?.href || `/bar/${slug}`,
+        });
+      } catch {
+        sgRoot.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Suggestions could not load. The list below still works.' }));
+      }
+    });
   }
   function paintSwitch() {
     vsw?.querySelectorAll('[data-view-btn]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.viewBtn === 'map') === mapOn)));

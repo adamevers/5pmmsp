@@ -13,6 +13,7 @@ import {
 import { OFFER_KINDS, OFFER_LABELS, DEAL_LIMITS, DEAL_LABELS } from './lib/offers.js';
 
 import { claimsOpen } from './lib/claims.js';
+import { suggestionsOn } from './lib/suggest.js';
 const html = body => new Response(body, {
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
 });
@@ -58,7 +59,7 @@ function searchBar(s, path, n) {
 </div>`;
 }
 
-function filterControls(s, path, now, n) {
+function filterControls(s, path, now, n, env) {
   const rail = VIEWS.map(v => {
     const href = path + filtersQuery({ ...s, view: v });
     return `<a href="${esc(href)}" rel="nofollow" data-st="${v}"${s.view === v ? ' aria-current="true"' : ''}>${VIEW_LABELS[v]}</a>`;
@@ -92,7 +93,7 @@ function filterControls(s, path, now, n) {
 </form>
 <p class="hint" data-invalid${s.invalid.length ? '' : ' hidden'}>Some options in that link weren't recognised, so they were ignored.</p>
 <noscript><p class="hint">Saved bars live on this device and need JavaScript to filter. The map needs JavaScript too; the list below has every deal, time and directions link.</p></noscript>
-${viewSwitch()}`;
+${viewSwitch()}${suggestions(env)}`;
 }
 
 // List / Map switch + the (empty) map region. Hidden until app.js runs, so with JS off
@@ -104,8 +105,13 @@ const viewSwitch = () => `<div class="viewswitch" data-viewswitch role="group" a
 <p class="mp-note" data-map-note role="status" hidden></p>
 <section class="mp" data-map aria-label="Map of matching bars" hidden></section>`;
 
+// Optional on-device suggestions (MSP-19). Nothing is rendered unless SUGGESTIONS=on.
+const suggestions = env => !suggestionsOn(env) ? '' : `
+<div class="sg-bar"><button type="button" class="sg-btn" data-suggest-btn aria-expanded="false" aria-controls="sg-panel" hidden>✦ For you</button></div>
+<section class="sg" id="sg-panel" data-suggest aria-labelledby="sg-h" hidden></section>`;
+
 /** Controls + the empty-results block, given the bars that survived the filter. */
-function filterBlock(s, path, now, bars) {
+function filterBlock(s, path, now, bars, env) {
   const visible = bars.filter(b => barMatches(b, s, now));
   const up = visible.length || s.q ? null : nextUp(bars.map(b => ({ b, name: b.name, windows: schedule(b, now).windows })), momentOf(s, now));
   const empty = `<div class="empty" data-empty${visible.length ? ' hidden' : ''}><p data-empty-text>${esc(emptyText(s))}</p>
@@ -115,7 +121,7 @@ function filterBlock(s, path, now, bars) {
     <a class="reset" href="${esc(path + filtersQuery({ ...parseFilters(''), q: s.q }))}" data-q-only${s.q && !isDefault({ ...s, q: '' }) ? '' : ' hidden'}>Clear filters, keep search</a>
     <a class="reset" ${keepAttrs('/', filtersQuery(s))} data-q-all${s.q && path !== '/' ? '' : ' hidden'}>Search all bars</a>
     <a class="reset" href="${esc(path)}" data-reset-empty>Clear all filters</a></p></div>`;
-  return { controls: filterControls(s, path, now, visible.length), empty, count: visible.length };
+  return { controls: filterControls(s, path, now, visible.length, env), empty, count: visible.length };
 }
 
 // A list of one bar repeats that bar's own page, so it stays out of the index
@@ -133,7 +139,7 @@ export async function home({ env, url }) {
   const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
   const q = parseQuery(state.q);
   const ranked = rankBars(bars.map(b => ({ b, name: b.name, windows: effectiveWindows(b) })), momentOf(state, now));
-  const fb = filterBlock(state, '/', now, bars);
+  const fb = filterBlock(state, '/', now, bars, env);
   const rail = ranked.length
     ? byRelevance(ranked.map(x => x.b), q, barSearch).map(b => barCard(b, now, { state, qs })).join('')
     : '<div class="empty">No bars on file yet.</div>';
@@ -194,7 +200,7 @@ ${hoodChips(choices, qs)}`,
   const citySlug = comoCity || bars[0].city;
   const city = cityName(citySlug);
   const intro = hoodIntro(params.hood, bars);
-  const fb = filterBlock(state, `/${params.hood}`, now, bars);
+  const fb = filterBlock(state, `/${params.hood}`, now, bars, env);
   return html(layout({
     title: `${name} happy hours — ${city} — 5PM MSP`,
     desc: `Every happy hour we track in ${name}, ${city} — ${bars.length} bars with times, deals, and what's running right now.`,
@@ -236,7 +242,7 @@ export async function cityPage({ env, params, url }) {
   const hoods = (await hoodCounts(env.DB)).filter(h => h.city === city && h.slug !== city);
   if (!bars.length) return null;
   const label = hoods.length ? cityName(city) : placeLabel(bars[0]);
-  const fb = filterBlock(state, `/${city}`, now, bars);
+  const fb = filterBlock(state, `/${city}`, now, bars, env);
   const intro = [
     hoods.length ? `Happy hours across ${label}, spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.` : `Happy hours across ${label}.`,
     statLine(bars),
@@ -285,8 +291,8 @@ const dayLinks = () => `<nav class="daylinks" aria-label="Happy hours by day">
 </nav>`;
 
 /** Shared renderer for the day + late-night pages. */
-function listingPage({ title, desc, path, heading, intro, bars, now, state, qs }) {
-  const fb = filterBlock(state, path, now, bars);
+function listingPage({ title, desc, path, heading, intro, bars, now, state, qs, env }) {
+  const fb = filterBlock(state, path, now, bars, env);
   return html(layout({
     title, desc, path, ogImage: `/og/day${path}.png`, wide: true, noindex: !isDefault(state),
     body: `
@@ -328,6 +334,7 @@ export async function dayPage({ env, params, url }) {
   const verified = bars.filter(b => b.check?.state === 'current').length;
   const heading = `${day.name} happy hours`;
   return listingPage({
+    env,
     title: `${day.name} happy hours in Minneapolis and St Paul — 5PM MSP`,
     desc: `${bars.length} Twin Cities bars with a ${day.name} happy hour, earliest first. Real windows, real deals, ${verified} verified.`,
     path: `/${day.slug}`,
@@ -359,6 +366,7 @@ export async function lateNightPage({ env, url }) {
   const bars = matched.map(x => x.b);
   const latest = Math.max(...matched.flatMap(x => x.ws.map(w => w.start_min)));
   return listingPage({
+    env,
     title: 'Late night happy hours in Minneapolis and St Paul — 5PM MSP',
     desc: `${bars.length} Twin Cities bars with a late happy hour, latest first. Deals that start at 9 PM or later, or run past midnight.`,
     path: '/late-night',
@@ -399,7 +407,7 @@ ${hoodChips(g.hoods, qs)}`).join('')}`,
   }));
 }
 
-export function privacyPage() {
+export function privacyPage({ env } = {}) {
   return html(layout({
     title: 'Privacy — 5PM MSP',
     desc: 'What we know about you (almost nothing) and why.',
@@ -423,6 +431,13 @@ turn on "Street tiles". Then OpenStreetMap's servers see your IP address and the
 area on screen. That area is fitted to the bars on your list, never to where you
 are. If you've used "Near me," your position appears only as a dot on your own
 screen.</p>
+
+${suggestionsOn(env) ? `<p>The optional "For you" panel works the same way. It ranks bars
+on your device from your saved hearts, the preferences you tick in it and your
+current filters (and distance, if you used "Near me"). It only looks at bar
+details such as price tier, venue type and patio, never at who you might be. Your
+choices stay in your browser's storage, are never added to a link or sent to us,
+and "Reset suggestions" clears them.</p>` : ''}
 
 <h3>No accounts, no cookies that track you</h3>
 <p>There's nothing to sign up for. Your saved bars (the hearts) live in your
