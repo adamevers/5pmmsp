@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { effectiveWindows, isActive, minutesLeft, nextStart, nowInChicago, windowStatus } from '../src/lib/time.js';
-import { barCard } from '../src/lib/html.js';
+import { barCard, schedule } from '../src/lib/html.js';
 import { parseWindows } from '../src/lib/adminform.js';
 
 const { bars } = JSON.parse(readFileSync(new URL('../seed/bars.json', import.meta.url)));
@@ -64,7 +64,8 @@ test('missing hours retain advertised times without supporting any live or sched
   const bar = { ...bySlug('groveland-tap'), hours: null };
   const card = barCard(bar, at('2026-12-21T22:00Z'));
   assert.match(card, /Hours unknown/);
-  assert.match(card, /2–6 PM/);
+  assert.match(card, /Advertised [^<]*unconfirmed/);        // advertised, never presented as a live window
+  assert.match(schedule(bar, at('2026-12-21T22:00Z')).pills, /2–6 PM/);   // full times stay for the detail page
   assert.match(card, /data-hh="\[\]"/);
   assert.doesNotMatch(card, /Closed|ends in|next:|hh-pill on/);
   assert.deepEqual(effectiveWindows({ ...bySlug('groveland-tap'), closed: 1 }), []);
