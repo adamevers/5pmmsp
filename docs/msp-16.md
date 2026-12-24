@@ -37,7 +37,7 @@ Indexable and in the sitemap only when ≥ 3 matches **and** ≥ 3 of them have 
 the set differs from the metro-wide page. Otherwise the URL still resolves (200) with `noindex,follow`, shows
 “no bars … match” rather than a loose match, and links to related pages. Filtered URLs (`?view=…`) are always noindex
 and canonicalise to the plain path. 180 days is deliberately looser than the 90-day “Verified” window (as of this run
-only 1 listing is inside 90 days; see `audit-2026-12-22.md`); each card still shows its own check chip.
+no listing in the seed currently clears it; see `audit-2026-12-22.md`); each card still shows its own check chip.
 Change `FRESH_DAYS` in `discovery.js` to tighten it.
 
 ## Guidance copy
