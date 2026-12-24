@@ -1,6 +1,7 @@
 // SSR building blocks: escape, page layout, bar card.
 import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
 import { placeLabel, CITIES, HOODS, categoryName, priceLabel } from './data.js';
+import { dealCheck } from './verification.js';
 import { describe, matches, momentOf } from './filters.js';
 import { compile, placeTerms, scoreBar, parseQuery } from './search.js';
 
@@ -129,7 +130,7 @@ export const barSearchData = bar => ({
     neighborhood: bar.neighborhood, city: bar.city,
     hood: bar.neighborhood && HOODS[bar.neighborhood], cityLabel: CITIES[bar.city] || bar.city,
   }),
-  d: bar.verified ? bar.hh.map(h => h.deals).filter(Boolean) : [],
+  d: isCurrent(bar) ? bar.hh.map(h => h.deals).filter(Boolean) : [],
 });
 const compiled = new WeakMap();
 export const barSearch = bar => {
@@ -140,7 +141,7 @@ export const barSearch = bar => {
 /** Does this bar belong in the list for the current filter state? (`saved` is client-only.) */
 export const barMatches = (bar, state, now) => matches({
   windows: effectiveWindows(bar), hours: openingHours(bar), price: bar.price,
-  category: bar.category, patio: bar.patio, rooftop: bar.rooftop, verified: bar.verified,
+  category: bar.category, patio: bar.patio, rooftop: bar.rooftop, verified: isCurrent(bar),
   search: state.q ? barSearch(bar) : null,
 }, state, now);
 
@@ -158,11 +159,27 @@ export function fmtDate(iso) {
   return (y && m && d) ? `${MONTHS[m - 1]} ${d} ${y}` : String(iso);
 }
 
-/** ◆ Verified / unverified outline chip (verified date rides along as a tooltip). */
+export const checkLabel = {
+  current: 'Verified HH', recheck: 'Needs recheck', unknown: 'Deal unverified',
+};
+
+// Listings carry `check`; bare rows (tests, tools) get it computed the same way.
+const checkOf = bar => bar.check || dealCheck(bar);
+const isCurrent = bar => checkOf(bar).state === 'current';
+
 export function trustChip(bar) {
-  if (!bar.verified) return '<span class="chip unverified">unverified</span>';
-  const t = bar.last_verified ? ` title="Verified ${esc(fmtDate(bar.last_verified))}"` : '';
-  return `<span class="chip verified"${t}>Verified HH</span>`;
+  const check = checkOf(bar);
+  const cls = check.state === 'current' ? 'verified' : check.state;
+  return `<span class="chip ${cls}">${checkLabel[check.state]}</span>`;
+}
+
+export function checkDetails(bar) {
+  const check = checkOf(bar);
+  const parts = [];
+  if (check.date) parts.push(`Deal checked <time datetime="${check.date}">${fmtDate(check.date)}</time>`);
+  const link = check.source || check.menu;
+  if (link) parts.push(`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${check.source ? 'Deal source' : 'Venue menu'} ↗</a>`);
+  return parts.length ? `<p class="deal-check">${parts.join(' · ')}</p>` : '';
 }
 
 /** Heart/favorite toggle (client-persisted). */
@@ -203,8 +220,9 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
   const hoursRow = `<div class="kv"><span class="k">Hours</span><span class="v">${label} ${warning}</span></div>`;
   const deal = windows.length ? st.deal : shown[0]?.deals;
   const dealHit = state?.q ? scoreBar(barSearch(bar), parseQuery(state.q)).deal : null;
+  const check = checkOf(bar);
   const loc = esc(showHood || !bar.neighborhood ? placeLabel(bar, ' · ') : cityName(bar.city));
-  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}"${hidden ? ' hidden' : ''} data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-s="${esc(JSON.stringify(barSearchData(bar)))}" data-price="${bar.price ?? ''}" data-cat="${esc(bar.category ?? '')}"${bar.patio ? ' data-patio' : ''}${bar.rooftop ? ' data-rooftop' : ''}${bar.verified ? ' data-verified' : ''} ${attrs}>
+  return `<article class="card${active ? ' active' : ''}${link ? ' card--link' : ''}"${hidden ? ' hidden' : ''} data-check="${check.state}" data-lat="${bar.lat}" data-lng="${bar.lng}" data-slug="${esc(bar.slug)}" data-s="${esc(JSON.stringify(barSearchData(bar)))}" data-price="${bar.price ?? ''}" data-cat="${esc(bar.category ?? '')}"${bar.patio ? ' data-patio' : ''}${bar.rooftop ? ' data-rooftop' : ''}${check.state === 'current' ? ' data-verified' : ''} ${attrs}>
   <div class="top"><h3>${title}</h3><div class="top-right">${dist ? '<span class="dist" data-dist hidden></span>' : ''}${favBtn(bar)}</div></div>
   <div class="pills">${trustChip(bar)}${attrChips(bar)}${barFlags(bar)}</div>
   ${priceMarks(bar.price)}
@@ -212,6 +230,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
   <div class="kv"><span class="k">Happy Hr</span><span class="v">${hhPills}</span></div>
   ${hoursRow}
   <p class="deal" data-deal${deal ? '' : ' hidden'}>${esc(deal)}</p>
+  ${checkDetails(bar)}
   <p class="deal deal--match" data-deal-match${dealHit ? '' : ' hidden'}>${dealHit ? 'Deal match: ' + esc(dealHit) : ''}</p>
   <div class="card-foot"><span class="${st.cls}" data-status>${esc(st.text)}</span></div>
 </article>`;

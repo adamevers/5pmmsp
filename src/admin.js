@@ -3,13 +3,10 @@
 // noindex. Every mutation: admin_log before/after. D1 is the source of truth;
 // scripts/export.js snapshots it back to seed/bars.json.
 import { TO_CLOSE } from './lib/time.js';
-import { esc } from './lib/html.js';
-import { CITIES, HOODS, CATEGORIES, location, placeLabel, barBySlug } from './lib/data.js';
+import { esc, checkLabel } from './lib/html.js';
+import { CITIES, HOODS, CATEGORIES, location, placeLabel, barBySlug, allBarsWithHH } from './lib/data.js';
 import { isAdmin, tokenOk, sessionCookie, clearCookie, sameOrigin } from './lib/auth.js';
 import { DAYS, timeFromMinutes, parseWindows, barFromForm, fmtPhone } from './lib/adminform.js';
-
-const todayChicago = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
 
 // ---------- responses ----------
 
@@ -134,10 +131,11 @@ ${body}
 async function dash({ env, url }) {
   const db = env.DB;
   const q = (url.searchParams.get('q') || '').trim();
-  const [bars, verified, stale, subs, queued] = (await db.batch([
-    db.prepare('SELECT COUNT(*) c FROM bars'),
-    db.prepare('SELECT COUNT(*) c FROM bars WHERE verified = 1'),
-    db.prepare("SELECT COUNT(*) c FROM bars WHERE verified = 1 AND last_verified < date('now', '-90 day')"),
+  const listings = await allBarsWithHH(db);
+  const bars = listings.length;
+  const verified = listings.filter(b => b.check.state === 'current').length;
+  const stale = listings.filter(b => b.check.state === 'recheck').length;
+  const [subs, queued] = (await db.batch([
     db.prepare('SELECT COUNT(*) c FROM subscribers'),
     db.prepare("SELECT COUNT(*) c FROM submissions WHERE verify_status = 'queued'"),
   ])).map(r => r.results[0].c);
@@ -163,7 +161,7 @@ async function dash({ env, url }) {
 <div class="stat"><b>${bars}</b><span>bars</span></div>
 <div class="stat"><b>${bars ? Math.round(verified / bars * 100) : 0}%</b><span>verified</span></div>
 <div class="stat"><b>${pending.length}</b><span>pending</span></div>
-<div class="stat"><b>${stale}</b><span>stale &gt;90d</span></div>
+<div class="stat"><b>${stale}</b><span>need recheck</span></div>
 <div class="stat"><b>${queued}</b><span>re-verify queue</span></div>
 <div class="stat"><b>${subs}</b><span><a href="/admin/subscribers">subscribers</a></span></div>
 </div>
@@ -207,9 +205,12 @@ async function resolveSubmission({ request, env, params }) {
   // Accepted reports also join the ingest re-verify queue: the CoS worker polls
   // verify_status='queued' and re-checks the bar's official site.
   const verify = action === 'accepted' && sub.kind === 'report' ? 'queued' : null;
-  await db.prepare(
+  const resolution = db.prepare(
     `UPDATE submissions SET status = ?, resolved_at = datetime('now'), resolution = ?,
-     verify_status = ? WHERE id = ?`).bind(action, note, verify, sub.id).run();
+     verify_status = ? WHERE id = ?`).bind(action, note, verify, sub.id);
+  if (verify && sub.bar_id) {
+    await db.batch([resolution, db.prepare('UPDATE bars SET verified = 0 WHERE id = ?').bind(sub.bar_id)]);
+  } else await resolution.run();
   await logAdmin(db, `submission.${action}`, sub.id,
     { kind: sub.kind, bar_id: sub.bar_id, payload: parsePayload(sub.payload) }, { note });
   if (action === 'accepted' && sub.kind === 'report' && sub.bar_slug)
@@ -287,10 +288,15 @@ ${isNew ? '<label>Slug (kebab-case, permanent)</label><input name="slug" value="
 <label class="inline"><input type="checkbox" name="rooftop"${bar.rooftop ? ' checked' : ''}>Rooftop</label>
 <label class="inline"><input type="checkbox" name="skyway"${bar.skyway ? ' checked' : ''}>Skyway</label>
 </p>
-<p><label class="inline"><input type="checkbox" name="verified"${bar.verified ? ' checked' : ''}>Verified on the bar's own site</label></p>
+<h2>Deal check</h2>
+${bar.check ? `<p>${checkLabel[bar.check.state]}</p>` : ''}
+<p><label class="inline"><input type="checkbox" name="verified">I checked all listed deals and windows on the venue’s site</label></p>
 <p><label class="inline"><input type="checkbox" name="closed"${bar.closed ? ' checked' : ''}>Permanently closed (drops it from every list; page stays up)</label></p>
 <label>Closed note (one line, e.g. "Closed September 2025.")</label><input name="closed_note" value="${esc(bar.closed_note || '')}">
-<label>Verified date (blank = stamp today)</label><input type="date" name="last_verified" value="${esc(bar.last_verified || '')}">
+<label>Venue deal or menu URL (same host as website)</label><input type="url" name="deal_source" value="${esc(bar.deal_source || '')}">
+<label>Deal checked on (required for a new check)</label><input type="date" name="last_verified" value="${esc(bar.last_verified || '')}">
+<p>Existing checks stay on file. Changing deals without confirming them removes verification.</p>
+<label class="inline"><input type="checkbox" name="revoke">Mark for recheck</label>
 <h2>Happy hour windows</h2>
 ${windowRows('hh', hh, true)}
 <h2>Regular hours (optional)</h2>
@@ -300,7 +306,7 @@ ${windowRows('ho', hours, false)}
 }
 
 const BAR_UPDATE_COLS = ['name', 'city', 'neighborhood', 'lat', 'lng', 'website', 'patio',
-  'rooftop', 'skyway', 'verified', 'last_verified', 'notes', 'price', 'category',
+  'rooftop', 'skyway', 'verified', 'last_verified', 'deal_source', 'notes', 'price', 'category',
   'seating', 'food', 'hours', 'address', 'state', 'zip', 'phone', 'instagram',
   'closed', 'closed_note'];
 
@@ -328,13 +334,11 @@ async function saveBar({ request, env, params }) {
   const before = await barBySlug(db, params.slug);
   if (!before) return redirect('/admin');
   const form = await request.formData();
-  const { bar, errors } = barFromForm(form, params.slug);
-  const hh = parseWindows(form, 'hh', { deals: true });
+  const { bar, hh, errors } = barFromForm(form, params.slug, before);
   const hoursArr = parseWindows(form, 'ho');
   if (!hh.length) errors.push('At least one happy hour window is required (it’s a happy hour site).');
   if (errors.length)
     return page(bar.name || params.slug, editorForm({ ...bar, hh, hours: hoursArr }, { errors }));
-  if (bar.verified && !bar.last_verified) bar.last_verified = todayChicago();
   await db.prepare(`UPDATE bars SET ${BAR_UPDATE_COLS.map(c => `${c} = ?`).join(', ')} WHERE id = ?`)
     .bind(...barBinds(bar, hoursArr), before.id).run();
   await replaceHH(db, before.id, hh);
@@ -353,15 +357,13 @@ async function createBar({ request, env }) {
   const db = env.DB;
   const form = await request.formData();
   const slug = String(form.get('slug') || '').trim();
-  const { bar, errors } = barFromForm(form, slug);
-  const hh = parseWindows(form, 'hh', { deals: true });
+  const { bar, hh, errors } = barFromForm(form, slug);
   const hoursArr = parseWindows(form, 'ho');
   if (!hh.length) errors.push('At least one happy hour window is required.');
   if (!errors.length && await db.prepare('SELECT 1 FROM bars WHERE slug = ?').bind(slug).first())
     errors.push(`Slug "${slug}" already exists.`);
   if (errors.length)
     return page('New bar', editorForm({ ...bar, slug, hh, hours: hoursArr }, { isNew: true, errors }));
-  if (bar.verified && !bar.last_verified) bar.last_verified = todayChicago();
   await db.prepare(`INSERT INTO bars (slug, ${BAR_UPDATE_COLS.join(', ')})
     VALUES (?${', ?'.repeat(BAR_UPDATE_COLS.length)})`)
     .bind(slug, ...barBinds(bar, hoursArr)).run();

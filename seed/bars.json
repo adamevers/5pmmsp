@@ -1,5 +1,5 @@
 {
-  "_readme": "Launch seed. dow_mask bit0=Mon..bit6=Sun (31=Mon-Fri, 127=every day). Times = minutes since midnight. verified stays 0 until confirmed on the bar's own site (then set last_verified). price 1-4 => $..$$$$. category: cocktail-bar|bar-restaurant|dive-bar|lounge. seating/food: comma human labels. Coords approximate. instagram = handle string (no @) or null if unknown/unverified.",
+  "_readme": "Launch seed. dow_mask bit0=Mon..bit6=Sun (31=Mon-Fri, 127=every day). Times = minutes since midnight. verified stays 0 until confirmed on the bar's own site (then set last_verified and deal_source). price 1-4 => $..$$$$. category: cocktail-bar|bar-restaurant|dive-bar|lounge. seating/food: comma human labels. Coords approximate. instagram = handle string (no @) or null if unknown/unverified.",
   "bars": [
     {
       "slug": "1881-eating-house",

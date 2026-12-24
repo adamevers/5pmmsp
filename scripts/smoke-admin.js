@@ -65,7 +65,7 @@ const body = form({
   name: val('name') + '', city: selVal('city'), neighborhood: selVal('neighborhood'),
   lat: val('lat'), lng: val('lng'), website: val('website'), address: val('address'),
   state: val('state'), zip: val('zip'), seating: val('seating'), food: val('food'),
-  notes: 'Smoke-test note.', verified: 'on', last_verified: '',
+  notes: 'Smoke-test note.', revoke: 'on',
   hh0d0: 'on', hh0d1: 'on', hh0d2: 'on', hh0d3: 'on', hh0d4: 'on',
   hh0s: '15:00', hh0e: '18:00', hh0deals: '$5 smoke-test taps',
 });
@@ -77,10 +77,7 @@ r = await get(`/bar/${slug}`);
 html = await r.text();
 ok('edit is live on the public page', html.includes('$5 smoke-test taps'));
 
-// verified with blank date should have stamped today (editor shows it)
-r = await get(`/admin/bar/${slug}`, cookie);
-html = await r.text();
-ok('verified auto-stamped last_verified', /name="last_verified" value="\d{4}-\d{2}-\d{2}"/.test(html));
+ok('correction is not verified', !html.includes('chip verified'));
 
 // invalid save re-renders with errors, does not 302
 r = await post(`/admin/bar/${slug}`, form({ name: '', city: 'gotham', neighborhood: 'x', lat: 'x', lng: '' }), cookie);

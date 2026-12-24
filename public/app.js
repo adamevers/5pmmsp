@@ -1,5 +1,5 @@
 // Client enhancements: live clock + countdowns, near-me sort, filters,
-// favorites (localStorage), share + report modals, info tooltip, platform-aware
+// favorites (localStorage), share + report modals, platform-aware
 // directions. Privacy: geolocation + distance math stay on this device.
 import { nowInChicago as chicagoNow, isActive, rankBars, windowStatus, fmtWindow } from './time.js';
 import {
@@ -337,21 +337,6 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
   }
   tick();
   setInterval(tick, 1000);
-
-  // ---------- info tooltip (last-verified ⓘ) — floats above everything ----------
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-info]');
-    if (!b) { document.querySelectorAll('.info-pop.show').forEach(p => p.classList.remove('show')); return; }
-    e.preventDefault(); e.stopPropagation();
-    let pop = b.querySelector('.info-pop');
-    if (!pop) {
-      pop = document.createElement('span');
-      pop.className = 'info-pop';
-      pop.textContent = b.dataset.info;
-      b.appendChild(pop);
-    }
-    pop.classList.toggle('show');
-  });
 
   // ---------- bar roulette: slow tumble, land, confetti, View or Roll again ----------
   function confetti() {

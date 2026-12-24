@@ -141,10 +141,6 @@ function render(svg, out) {
   return png.length;
 }
 
-/** The ◆ verified mark — drawn, because IBM Plex Mono has no glyph for it. */
-const diamond = (cx, cy, r, fill) =>
-  `<path d="M${cx} ${cy - r}L${cx + r} ${cy}L${cx} ${cy + r}L${cx - r} ${cy}Z" fill="${fill}"/>`;
-
 // ── bar card ───────────────────────────────────────────────────────────────
 function barSvg(bar) {
   const name = autosize(bar.name, { font: 'display', maxWidth: 1008, maxLines: 2, start: 96, min: 48 });
@@ -166,12 +162,6 @@ function barSvg(bar) {
     const p = pill(`${fmtDows(w.dow_mask)} ${fmtWindow(w)}`, x, pillY);
     if (x + p.width > 1104) break;
     pills.push(p.svg); x += p.width + 12;
-  }
-  if (bar.verified && x < 940) {
-    const w = 150;
-    pills.push(`<rect x="${x}" y="${pillY}" width="${w}" height="40" rx="20" fill="none" stroke="#3F8A64" stroke-width="2"/>` +
-      diamond(x + 26, pillY + 20, 8, '#3F8A64') +
-      `<text x="${x + 88}" y="${pillY + 27}" font-family="${mono.family}" font-size="19" fill="#3F8A64" text-anchor="middle">VERIFIED</text>`);
   }
 
   // A two-line name already ate the vertical budget; give the deal one line so

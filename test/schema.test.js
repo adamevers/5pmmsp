@@ -157,7 +157,7 @@ test('barFromForm normalizes both fields and reports bad input', () => {
 
 test('statLine reports counts, verification and the earliest start', () => {
   const s = statLine([
-    { verified: 1, category: 'dive-bar', patio: 1, hh: [{ start_min: 900 }] },
+    { check: { state: 'current' }, category: 'dive-bar', patio: 1, hh: [{ start_min: 900 }] },
     { verified: 0, category: 'dive-bar', patio: 0, hh: [{ start_min: 780 }] },
   ]);
   assert.match(s, /We track 2 happy hours here/);
@@ -167,7 +167,7 @@ test('statLine reports counts, verification and the earliest start', () => {
 });
 
 test('statLine handles a single fully-verified bar without plural glitches', () => {
-  const s = statLine([{ verified: 1, patio: 0, hh: [{ start_min: 1020 }] }]);
+  const s = statLine([{ check: { state: 'current' }, patio: 0, hh: [{ start_min: 1020 }] }]);
   assert.match(s, /We track 1 happy hour here/);
   assert.ok(!s.includes('happy hours here'));
   assert.match(s, /5 PM/);
@@ -178,7 +178,7 @@ test('statLine is empty for an empty hood', () => {
 });
 
 test('hoodIntro prefixes the hand-written blurb when we have one', () => {
-  const bars = [{ verified: 1, patio: 0, hh: [{ start_min: 900 }] }];
+  const bars = [{ check: { state: 'current' }, patio: 0, hh: [{ start_min: 900 }] }];
   const withBlurb = hoodIntro('nordeast', bars);
   assert.ok(withBlurb.startsWith(HOOD_BLURBS.nordeast));
   assert.match(withBlurb, /We track 1 happy hour here/);

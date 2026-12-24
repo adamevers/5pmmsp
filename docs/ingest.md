@@ -56,7 +56,7 @@ stale it is.
    listicle). The `__NEXT_DATA__` blob from Step 1 often already has it.
 2. Look for happy hour on Menu / Specials / Happy Hour / Events / Deals pages.
 3. HH explicitly states days + times + deals on the official site → `verified: 1`,
-   set `last_verified` to today, record everything.
+   set `last_verified` to today and `deal_source` to the exact official menu or specials URL covering every window.
 4. HH found only on third-party sites (localfriend, thriftlist, totalhappyhour,
    visit-* guides) → `verified: 0`, note the source in `notes`.
 5. **No happy hour anywhere** → do NOT add. Append to `skiplist.json` with
@@ -77,7 +77,7 @@ field notes):
   "city": "minneapolis",
   "neighborhood": "nordeast",
   "lat": 44.9845, "lng": -93.2712,
-  "website": "https://official-site",
+  "website": "https://venue.example",
   "phone": "+16125551234",
   "instagram": "handle_no_at_sign",
   "patio": 0, "rooftop": 0, "skyway": 0,
@@ -87,6 +87,7 @@ field notes):
   "food": "Burgers, Wings",
   "verified": 1,
   "last_verified": "2026-07-14",
+  "deal_source": "https://venue.example/happy-hour",
   "hours": [{ "dow_mask": 31, "start_min": 660, "end_min": 1440 }],
   "hh": [{ "dow_mask": 31, "start_min": 900, "end_min": 1080, "deals": "$5 taps, half-price apps" }],
   "notes": "One short sentence."
@@ -107,7 +108,7 @@ field notes):
   that isn't a valid US number), `sql` emits phone/instagram-only UPDATEs.
 - `instagram`: handle only, no `@`, no URL. Feeds `sameAs` in the bar's JSON-LD
   and the tagging list for social posts.
-- `last_verified` required when `verified: 1`, omit when `0`.
+- `last_verified` and `deal_source` required when `verified: 1`. Preserve both on withdrawal. See [deal checks](verification.md).
 - Use the municipality slug for `city` and its postal abbreviation for `state`
   (Hudson is WI). The metro is `twin-cities`. Omit `neighborhood` for suburbs.
   For Como, use `como-minneapolis` or `como-st-paul` with the matching city.

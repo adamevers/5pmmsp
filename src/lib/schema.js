@@ -62,7 +62,7 @@ export function barJsonLd(bar, { description } = {}) {
     '@type': 'LocationFeatureSpecification', name, value: true,
   }));
 
-  const hours = openingHours(bar.hours);
+  const hours = bar.closed ? [] : openingHours(bar.hours);
   const price = priceLabel(bar.price);
 
   return {

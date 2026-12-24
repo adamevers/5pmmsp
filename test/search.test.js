@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 import { storageLocation } from '../src/lib/data.js';
+import { todayChicago } from '../src/lib/verification.js';
 import { barSearch, barMatches } from '../src/lib/html.js';
 import { location } from '../src/lib/data.js';
 import { effectiveWindows, openingHours } from '../src/lib/time.js';
@@ -11,8 +12,12 @@ import { parseFilters, filtersQuery, matches } from '../src/lib/filters.js';
 import { parseQuery, scoreBar, byRelevance, words, cleanQuery, compile } from '../src/lib/search.js';
 
 const seed = JSON.parse(readFileSync(new URL('../seed/bars.json', import.meta.url), 'utf8')).bars;
+// Legacy seed checks are stale and sourceless, so deal text would never be searchable.
+// Give the flagged bars a fresh same-site source so these tests keep covering confirmed deals.
+const checked = b => b.verified && b.website
+  ? { last_verified: todayChicago(), deal_source: new URL('/happy-hour', b.website).href } : {};
 const rows = seed.map((b, i) => ({
-  ...b, ...storageLocation(b), id: i + 1, closed: b.closed ? 1 : 0,
+  ...b, ...checked(b), ...storageLocation(b), id: i + 1, closed: b.closed ? 1 : 0,
   patio: b.patio ? 1 : 0, rooftop: b.rooftop ? 1 : 0, skyway: b.skyway ? 1 : 0,
   hours: b.hours?.length ? JSON.stringify(b.hours) : null,
 }));

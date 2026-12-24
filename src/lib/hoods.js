@@ -47,7 +47,7 @@ export const HOOD_BLURBS = {
 
 /** "3 of them verified" style clause, or '' when nothing is verified. */
 function verifiedClause(bars) {
-  const n = bars.filter(b => b.verified).length;
+  const n = bars.filter(b => b.check?.state === 'current').length;
   if (!n) return '';
   if (n === bars.length) return bars.length === 1 ? ', verified against the bar\'s own listing' : ', every one verified against the bar\'s own listing';
   return `, ${n} of them verified against the bar's own listing`;
