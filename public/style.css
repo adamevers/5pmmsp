@@ -449,6 +449,11 @@ label.check{display:inline-flex;align-items:center;gap:6px;margin:6px 10px 6px 0
 label.check input{width:auto;margin:0}
 .own-win{border:1px solid rgba(0,0,0,.15);border-radius:8px;margin:8px 0;padding:8px}
 .own-win input[type=time]{width:auto}
+.dg-area{border:1px solid rgba(0,0,0,.15);border-radius:8px;margin:8px 0;padding:6px 10px}
+.dg-area legend{font:800 15px "Big Shoulders Display";letter-spacing:.05em;text-transform:uppercase;padding:0 4px}
+.dg-area label.check{min-height:36px;font:500 14px Archivo;margin:0 12px 0 0}
+.dg-area label.check input{width:20px;height:20px}
+.panel button.ghost{background:transparent;color:var(--ink);border:2px solid #B8AD98;margin-left:6px}
 
 /* ── List / Map (MSP-13) ── */
 [data-cards][hidden],.mp[hidden],.viewswitch[hidden]{display:none}
