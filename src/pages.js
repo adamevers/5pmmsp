@@ -91,8 +91,18 @@ function filterControls(s, path, now, n) {
   </div>
 </form>
 <p class="hint" data-invalid${s.invalid.length ? '' : ' hidden'}>Some options in that link weren't recognised, so they were ignored.</p>
-<noscript><p class="hint">Saved bars live on this device and need JavaScript to filter.</p></noscript>`;
+<noscript><p class="hint">Saved bars live on this device and need JavaScript to filter. The map needs JavaScript too; the list below has every deal, time and directions link.</p></noscript>
+${viewSwitch()}`;
 }
+
+// List / Map switch + the (empty) map region. Hidden until app.js runs, so with JS off
+// the list is the whole page. The map itself is a separate script loaded on first use.
+const viewSwitch = () => `<div class="viewswitch" data-viewswitch role="group" aria-label="Results view" hidden>
+  <button type="button" data-view-btn="list" aria-pressed="true">List</button>
+  <button type="button" data-view-btn="map" aria-pressed="false">Map</button>
+</div>
+<p class="mp-note" data-map-note role="status" hidden></p>
+<section class="mp" data-map aria-label="Map of matching bars" hidden></section>`;
 
 /** Controls + the empty-results block, given the bars that survived the filter. */
 function filterBlock(s, path, now, bars) {
@@ -407,6 +417,12 @@ happy hour, then gets out of the way.</p>
 distance math <i>on your device</i>. Your location is never sent to us, stored,
 or shared. We literally cannot see it. If that ever changed, this page would
 say so in big letters.</p>
+<p>The List / Map switch works the same way. Map pins are our own venue
+coordinates drawn on the page; the map loads nothing from other sites unless you
+turn on "Street tiles". Then OpenStreetMap's servers see your IP address and the
+area on screen. That area is fitted to the bars on your list, never to where you
+are. If you've used "Near me," your position appears only as a dot on your own
+screen.</p>
 
 <h3>No accounts, no cookies that track you</h3>
 <p>There's nothing to sign up for. Your saved bars (the hearts) live in your

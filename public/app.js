@@ -94,6 +94,8 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
   // ---------- near me ----------
   const container = document.querySelector('[data-cards]');
   const cards = () => container ? [...container.querySelectorAll('.card')] : [];
+  let userPos = null;
+  let mapOn = false, mapApi = null, mapWant = location.hash === '#map';   // mapWant: URL intent, set before the map has loaded
   let nearSorted = false;   // distance order wins over relevance once Near me ran
   const btn = document.querySelector('[data-nearme]');
   const fallback = document.querySelector('[data-nearme-fallback]');
@@ -104,6 +106,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
       btn.textContent = '◉ locating…';
       navigator.geolocation.getCurrentPosition(pos => {
         const { latitude: lat, longitude: lng } = pos.coords;
+        userPos = { lat, lng };   // stays in this closure; the map only draws a dot from it
         const R = 3958.8, rad = d => d * Math.PI / 180;
         const dist = (la, lo) => {
           const dLa = rad(la - lat), dLo = rad(lo - lng);
@@ -121,6 +124,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
         container.removeAttribute('data-ranked');
         nearSorted = true;
         btn.disabled = true;
+        mapApi?.refresh();
       }, () => {
         btn.textContent = '◉ location unavailable'; btn.disabled = true;
       }, { maximumAge: 300000, timeout: 8000 });
@@ -208,6 +212,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
     if (state.q || lastQ) reorder(now);
     lastQ = state.q;
     updateCount(shown);
+    if (mapOn) mapApi?.update(mapItems());
     paintStatus(shown, typing ? 500 : 0);
     const empty = document.querySelector('[data-empty]');
     if (!empty) return;
@@ -270,8 +275,8 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
     const url = new URL(location.pathname, location.origin);
     if (new URLSearchParams(location.search).has('subscribed')) url.searchParams.set('subscribed', '1');
     writeFilters(url.searchParams, state);
-    const target = url.pathname + url.search;
-    if (target !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', target);
+    const target = url.pathname + url.search + (mapWant ? '#map' : '');
+    if (target !== location.pathname + location.search + location.hash) history[push ? 'pushState' : 'replaceState'](null, '', target);
     syncControls();
     applyFilters();
   }
@@ -322,10 +327,66 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
       e.preventDefault();
       commit({ ...parseFilters('', chicagoNow()), q: state.q });
     }));
-    window.addEventListener('popstate', () => { state = readUrl(); syncControls(); applyFilters(); });
+    window.addEventListener('popstate', () => { state = readUrl(); syncControls(); setMode(location.hash === '#map', { record: false }); applyFilters(); });
     // Normalise odd links (bad values, stray param order) without adding history.
     commit(state, { push: false });
   } else syncControls();
+
+  // ---------- list / map switch ----------
+  // The map script loads on first use. Filters and the list stay in the DOM, so the
+  // pins are read from the visible cards: same deal, time, directions and detail link.
+  const vsw = document.querySelector('[data-viewswitch]');
+  const mapHost = document.querySelector('[data-map]');
+  const mapNote = document.querySelector('[data-map-note]');
+  let mapLoad = null, listScroll = 0;
+  const num = v => (v == null || v === '' ? NaN : Number(v));
+  function mapItems() {
+    return cards().filter(c => !c.hidden).map(c => ({
+      slug: c.dataset.slug, name: c.querySelector('h3').textContent.trim(),
+      lat: num(c.dataset.lat), lng: num(c.dataset.lng),
+      status: c.querySelector('[data-status]')?.textContent.trim() || '', live: c.classList.contains('active'),
+      deal: (() => { const d = c.querySelector('[data-deal]'); return d && !d.hidden ? d.textContent.trim() : ''; })(),
+      dir: c.querySelector('a.dir')?.href || '#', detail: c.querySelector('.card-link')?.href || `/bar/${c.dataset.slug}`,
+    }));
+  }
+  function paintSwitch() {
+    vsw?.querySelectorAll('[data-view-btn]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.viewBtn === 'map') === mapOn)));
+  }
+  async function setMode(wantMap, { record = true } = {}) {
+    if (!vsw || !container || wantMap === mapOn) return;
+    mapWant = wantMap;
+    if (wantMap) {
+      listScroll = window.scrollY;
+      mapNote.hidden = true;
+      try {
+        mapLoad ||= import('/map.js?v=1');
+        const mod = await mapLoad;
+        mapOn = true;
+        container.hidden = true; mapHost.hidden = false;
+        mapApi ||= mod.createMap(mapHost, { getPosition: () => userPos });
+        mapApi.update(mapItems());
+      } catch {
+        mapLoad = null; mapOn = mapWant = false;
+        history.replaceState(null, '', location.pathname + location.search);
+        mapNote.textContent = 'The map could not load. The list has every bar, deal and directions link.';
+        mapNote.hidden = false;
+      }
+    } else {
+      mapOn = false;
+      mapHost.hidden = true; container.hidden = false;
+      window.scrollTo(0, listScroll);
+    }
+    paintSwitch();
+    if (record) commit(state, { push: true });
+  }
+  if (container && vsw && mapHost) {
+    vsw.hidden = false;
+    vsw.addEventListener('click', e => {
+      const b = e.target.closest('[data-view-btn]');
+      if (b) setMode(b.dataset.viewBtn === 'map');
+    });
+    if (location.hash === '#map') setMode(true, { record: false });
+  }
 
   let lastMinute;
   function tick() {
