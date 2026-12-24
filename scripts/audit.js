@@ -6,6 +6,7 @@
 //        [--csv out.csv] [--json out.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -21,6 +22,8 @@ import { CONFIG, outsideHours, plan } from '../src/lib/venuecheck.js';
 import { safeUrl } from '../src/lib/venuefetch.js';
 
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+// Same host and path means the same page for several branches.
+const page = u => { try { const x = new URL(u); return host(u) + x.pathname.replace(/\/$/, ''); } catch { return ''; } };
 const RESTRICTION = /\b(dine[- ]?in only|bar only|(?:in|at) the bar|patio only|excl(?:uding|\.)|except|not valid|no happy hour|non-event|does not apply|limit\w*|with (?:a )?(?:food|drink|beverage) purchase|21\+)\b/i;
 // Notes that say the official site could not be read; these suggest a closure but prove nothing.
 const SITE_DOWN = /does not resolve|domain (?:appears down|lapsed|sold|sold\/repurposed)|repurposed|returned http (?:4|5)\d\d/i;
@@ -35,7 +38,7 @@ export const WARNINGS = {
   'claim-no-date': { rule: 'verified = 1 without a valid last_verified', field: 'verified,last_verified' },
   'claim-expired': { rule: `last_verified older than ${FRESH_DAYS} days`, field: 'last_verified' },
   'unverified': { rule: 'verified = 0 and no check date', field: 'verified' },
-  'shared-site': { rule: 'website is shared with another branch; no branch-specific menu link', field: 'website' },
+  'shared-site': { rule: 'website page is shared with another branch; no branch-specific menu link', field: 'website' },
   'no-website': { rule: 'no website; the check job cannot fetch', field: 'website' },
   'site-down-note': { rule: 'notes record an unreadable or repurposed site', field: 'notes' },
   'price-missing': { rule: 'no price tier', field: 'price' },
@@ -61,7 +64,7 @@ function codes(bar, ctx) {
       else if (Date.parse(day) - Date.parse(date) > FRESH_DAYS * 86400000) c.push('claim-expired');
     } else if (!date) c.push('unverified');
   }
-  if (ctx.sites.get(host(bar.website)) > 1) c.push('shared-site');
+  if (ctx.sites.get(page(bar.website)) > 1) c.push('shared-site');
   if (!bar.website) c.push('no-website');
   if (SITE_DOWN.test(bar.notes || '')) c.push('site-down-note');
   if (!bar.price) c.push('price-missing');
@@ -84,7 +87,7 @@ function nextAction(bar, c, { url }) {
 
 export async function audit({ bars, skiplist = [], day, plannedSlugs }) {
   const sites = new Map();
-  for (const b of bars) if (b.website) sites.set(host(b.website), (sites.get(host(b.website)) || 0) + 1);
+  for (const b of bars) if (b.website) sites.set(page(b.website), (sites.get(page(b.website)) || 0) + 1);
   const ctx = {
     day, sites,
     skipClosed: new Set(skiplist.filter(s => s.reason === 'closed').map(s => norm(s.name))),
@@ -172,7 +175,7 @@ export function provenance(path, flags) {
   let commit = '';
   try { commit = execFileSync('git', ['log', '-1', '--format=%h %cs', '--', path], { encoding: 'utf8' }).trim(); } catch { /* not a repo */ }
   const approved = flags.includes('--d1-export') && flags.includes('--approved-by');
-  return { path, sha256: createHash('sha256').update(buf).digest('hex').slice(0, 16), lastCommit: commit,
+  return { path: relative(fileURLToPath(new URL('..', import.meta.url)), path), sha256: createHash('sha256').update(buf).digest('hex').slice(0, 16), lastCommit: commit,
     kind: approved ? `approved D1 export (approved by ${flags[flags.indexOf('--approved-by') + 1]})` : 'seed snapshot (NOT an approved D1 export)' };
 }
 
