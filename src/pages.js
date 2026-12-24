@@ -14,6 +14,7 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, barShareFeatu
 import { OFFER_KINDS, OFFER_LABELS, DEAL_LIMITS, DEAL_LABELS } from './lib/offers.js';
 
 import { claimsOpen } from './lib/claims.js';
+import { digestOpen } from './lib/digest.js';
 import { suggestionsOn } from './lib/suggest.js';
 const html = body => new Response(body, {
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
@@ -525,6 +526,14 @@ Nordeast bars on a Tuesday," never "this specific person did."</p>
 what you typed (and your email, for the newsletter; unsubscribing is one
 click). Forms are protected by Cloudflare Turnstile, which checks you're
 human. Plus the two counters above. That's the whole list.</p>
+${digestOpen(env) ? `<p>The weekly digest is a separate list from the occasional news list. If you
+opt in, we keep your email, the neighborhoods you chose, when you agreed and
+when you confirmed. The neighborhoods are ones you tick on the form, never your
+location. We use them to pick that week's deals and for nothing else. Every
+email links to a page where you can change areas or unsubscribe in one tap.
+Unsubscribing stops the digest at once; we keep your address on file only as
+"unsubscribed", so we don't mail you again by mistake. Nothing in the digest
+tracks who opened it or clicked. Links to bar pages are the same for everyone.</p>` : ''}
 <p>Venue owners who ask for listing access give a name, business email and
 evidence of their connection. Only our staff see it, it is never shown on the
 site, and we delete it 90 days after a request is rejected or access ends.</p>

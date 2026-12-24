@@ -11,6 +11,8 @@
   // Venue checks stay off: no cron trigger and VENUE_CHECKS unset. To schedule
   // them see docs/venue-checks.md ("Activation", needs Adam's go-ahead):
   // "triggers": { "crons": ["17 */2 * * *"] },
+  // Weekly digest stays off: WEEKLY_DIGEST and DIGEST_SEND unset, no sender, no cron. See
+  // docs/msp-18.md ("Scheduling"); would be "triggers": { "crons": ["0 15 * * 1"] }.
   // Runs before every deploy and version upload (Workers Builds included), so a
   // failing smoke test fails the build. Offline: fixtures only.
   "build": { "command": "npm test" },

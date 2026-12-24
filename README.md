@@ -42,6 +42,8 @@ with a dated, venue-specific source. See [deal checks](docs/verification.md) for
 
 On-device suggestions (off until `SUGGESTIONS=on`): see [suggestions](docs/msp-19.md).
 
+Weekly neighborhood digest (off; nothing can send): see [digest](docs/msp-18.md).
+
 Owner listing-access requests (off until `OWNER_CLAIMS=on`): see [owner claims](docs/owner-claims.md).
 
 `seed/skiplist.json` tracks venues we've already evaluated and intentionally
