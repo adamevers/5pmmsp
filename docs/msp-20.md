@@ -9,7 +9,7 @@
 | Central city / suburb search | `/lowertown`, `/edina` counts equal the seed; `?q=edina` finds every Edina bar; one-bar suburb is 200 + `noindex`; no-match search says so |
 | Open / closed | Open badge compared with an independent reading of raw opening hours at three Chicago moments; closed venues are off lists, page says "Permanently closed" |
 | Live → planned | Happy Hour Now equals an independent oracle at 5:30 PM, and again at 7:30 PM |
-| Half-hour / overnight | Plan Ahead compared with the oracle on all 241 bars at 14 times × 7 days (98 pages), including window ends and carry-over past midnight; "9 PM–close" windows run to closing; Thu 10 PM–1 AM is live Fri 12:30 AM and not Sat 12:30 AM; 5:30 PM end is exclusive |
+| Half-hour / overnight | Plan Ahead compared with the oracle on all 241 bars at 13 times × 7 days (91 pages), including window ends and carry-over past midnight; "9 PM–close" windows run to closing; Thu 10 PM–1 AM is live Fri 12:30 AM and not Sat 12:30 AM; 5:30 PM end is exclusive |
 | Matching deal terms | Every card in `offer=beer&deal=lt5` quotes text that exists in that bar's own deal copy and is live at the planned time |
 | Near me, location denied | Button hidden until geolocation exists, "Browse neighborhoods" fallback works, the denied handler stores and sends nothing |
 | Filters / Back | Any ordering or duplication of a filter URL is canonical, idempotent and renders identically; junk values give 200; `popstate` re-reads the URL |
