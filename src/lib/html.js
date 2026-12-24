@@ -2,7 +2,7 @@
 import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
 import { placeLabel, CITIES, HOODS, categoryName, priceLabel } from './data.js';
 import { dealCheck } from './verification.js';
-import { describe, matches, momentOf } from './filters.js';
+import { describe, matches, momentOf, hasOfferFacet, offerSupport } from './filters.js';
 import { compile, placeTerms, scoreBar, parseQuery } from './search.js';
 
 export const esc = s => String(s ?? '')
@@ -60,7 +60,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=16">
+<link rel="stylesheet" href="/style.css?v=17">
 ${jsonldTags(jsonld)}
 </head>
 <body>
@@ -90,7 +90,7 @@ ${body}
   Your location never leaves your phone.</p>
 </footer>
 </div>
-${includeAppJs ? '<script type="module" src="/app.js?v=15"></script>' : ''}
+${includeAppJs ? '<script type="module" src="/app.js?v=16"></script>' : ''}
 <!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
 <script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>
 </body>
@@ -110,7 +110,9 @@ export function schedule(bar, now, moment = now) {
   const shown = windows.length ? windows : bar.hh;
   const warning = bar.closed ? 'Permanently closed' : !hours.length ? 'Hours unknown'
     : !windows.length && bar.hh.length ? 'Check happy hour times' : '';
-  const attrs = `data-hh="${esc(JSON.stringify(windows))}" data-hours="${esc(JSON.stringify(hours))}"`;
+  // Bars with no known opening hours have no effective windows; offer filters read the raw ones.
+  const raw = windows.length ? '' : ` data-raw="${esc(JSON.stringify(bar.hh.map(({ dow_mask, start_min, end_min, deals, offer_tags }) => ({ dow_mask, start_min, end_min, deals, ...(offer_tags ? { offer_tags } : {}) }))))}"`;
+  const attrs = `data-hh="${esc(JSON.stringify(windows))}" data-hours="${esc(JSON.stringify(hours))}"${raw}`;
   const pills = shown.map(h =>
     `<span class="hh-pill${windows.length && isActive(h, moment) ? ' on' : ''}">${fmtDows(h.dow_mask)}: ${fmtWindow(h)}</span>`).join('');
   const open = hours.some(h => isActive(h, now));
@@ -139,9 +141,11 @@ export const barSearch = bar => {
 };
 
 /** Does this bar belong in the list for the current filter state? (`saved` is client-only.) */
+const offerItem = bar => ({ windows: effectiveWindows(bar), offerWindows: bar.hh });
 export const barMatches = (bar, state, now) => matches({
   windows: effectiveWindows(bar), hours: openingHours(bar), price: bar.price,
   category: bar.category, patio: bar.patio, rooftop: bar.rooftop, verified: isCurrent(bar),
+  offerWindows: bar.hh,
   search: state.q ? barSearch(bar) : null,
 }, state, now);
 
@@ -196,8 +200,8 @@ export function attrChips(bar) {
 export function priceMarks(n) {
   if (!(n >= 1 && n <= 4)) return '';
   let s = '';
-  for (let i = 1; i <= 4; i++) s += `<span class="${i <= n ? 'on' : 'off'}">$</span>`;
-  return `<span class="price">${s}</span>`;
+  for (let i = 1; i <= 4; i++) s += `<span class="${i <= n ? 'on' : 'off'}" aria-hidden="true">$</span>`;
+  return `<span class="price" title="Venue price tier, not the deal price"><span class="sr-only">Venue price ${n} of 4</span>${s}</span>`;
 }
 
 /** Patio / rooftop / skyway flags as outline pills (same as the other chips). */
@@ -219,6 +223,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
   const hhPills = pills || '<span class="hh-none">not on file</span>';
   const hoursRow = `<div class="kv"><span class="k">Hours</span><span class="v">${label} ${warning}</span></div>`;
   const deal = windows.length ? st.deal : shown[0]?.deals;
+  const support = state && hasOfferFacet(state) && !hidden ? offerSupport(offerItem(bar, now), state, now) : [];
   const dealHit = state?.q ? scoreBar(barSearch(bar), parseQuery(state.q)).deal : null;
   const check = checkOf(bar);
   const loc = esc(showHood || !bar.neighborhood ? placeLabel(bar, ' · ') : cityName(bar.city));
@@ -231,6 +236,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
   ${hoursRow}
   <p class="deal" data-deal${deal ? '' : ' hidden'}>${esc(deal)}</p>
   ${checkDetails(bar)}
+  <p class="deal deal--offer" data-offer-match${support.length ? '' : ' hidden'}>${support.length ? 'Offer match: ' + esc(support.join(' · ')) : ''}</p>
   <p class="deal deal--match" data-deal-match${dealHit ? '' : ' hidden'}>${dealHit ? 'Deal match: ' + esc(dealHit) : ''}</p>
   <div class="card-foot"><span class="${st.cls}" data-status>${esc(st.text)}</span></div>
 </article>`;

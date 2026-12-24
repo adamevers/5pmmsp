@@ -3,8 +3,8 @@
 // directions. Privacy: geolocation + distance math stay on this device.
 import { nowInChicago as chicagoNow, isActive, rankBars, windowStatus, fmtWindow } from './time.js';
 import {
-  parseFilters, writeFilters, filtersQuery, hasFacets, isDefault, momentOf, matches, describe,
-  nextUp, emptyText, DAY_KEYS, timeParam,
+  parseFilters, writeFilters, filtersQuery, hasFacets, hasOfferFacet, isDefault, momentOf, matches, describe,
+  offerSupport, nextUp, emptyText, DAY_KEYS, timeParam,
 } from './filters.js';
 import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './search.js';
 
@@ -22,6 +22,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
     // Search data is parsed + normalised once here, so a keystroke only compares words.
     schedules.set(card, {
       hh: JSON.parse(card.dataset.hh), hours: JSON.parse(card.dataset.hours),
+      raw: card.dataset.raw ? JSON.parse(card.dataset.raw) : null,
       search: card.dataset.s ? compile(JSON.parse(card.dataset.s)) : null,
     });
   }
@@ -182,12 +183,13 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
     let shown = 0;
     const visible = [];
     cards().forEach(c => {
-      const { hh, hours, search } = schedules.get(c);
+      const { hh, hours, search, raw } = schedules.get(c);
       const d = c.dataset;
-      let show = matches({
-        windows: hh, hours, price: d.price, category: d.cat,
+      const item = {
+        windows: hh, hours, price: d.price, category: d.cat, offerWindows: raw,
         patio: 'patio' in d, rooftop: 'rooftop' in d, verified: 'verified' in d, search,
-      }, state, now);
+      };
+      let show = matches(item, state, now);
       if (show && state.saved && !favs.has(d.slug)) show = false;
       c.hidden = !show;
       const note = c.querySelector('[data-deal-match]');
@@ -195,6 +197,12 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
         const hit = show && q ? scoreBar(search, q).deal : null;
         note.hidden = !hit;
         note.textContent = hit ? `Deal match: ${hit}` : '';
+      }
+      const offer = c.querySelector('[data-offer-match]');
+      if (offer) {
+        const lines = show && hasOfferFacet(state) ? offerSupport(item, state, now) : [];
+        offer.hidden = !lines.length;
+        offer.textContent = lines.length ? `Offer match: ${lines.join(' · ')}` : '';
       }
       if (show) { shown++; visible.push(c); }
     });
@@ -230,9 +238,11 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
       if (timerow) timerow.hidden = state.view !== 'plan';
       form.elements.day.value = DAY_KEYS[state.day];
       form.elements.time.value = timeParam(state.time);
-      form.querySelectorAll('input[type="checkbox"]').forEach(i => {
+      form.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(i => {
         const v = i.name === 'price' ? state.price.includes(+i.value)
-          : i.name === 'cat' ? state.cat.includes(i.value) : state[i.name];
+          : i.name === 'cat' ? state.cat.includes(i.value)
+          : i.name === 'offer' ? state.offer.includes(i.value)
+          : i.name === 'deal' ? state.deal === i.value : state[i.name];
         i.checked = !!v;
       });
       if (filters && hasFacets({ ...state, saved: false })) filters.open = true;

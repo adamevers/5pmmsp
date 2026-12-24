@@ -10,6 +10,7 @@ import {
   parseFilters, filtersQuery, hasFacets, isDefault, momentOf, planLabel, describe, nextUp, emptyText,
   VIEWS, VIEW_LABELS, DAY_KEYS, DAY_NAMES, TIME_CHOICES, timeParam, CATEGORIES,
 } from './lib/filters.js';
+import { OFFER_KINDS, OFFER_LABELS, DEAL_LIMITS, DEAL_LABELS } from './lib/offers.js';
 
 const html = body => new Response(body, {
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
@@ -32,10 +33,13 @@ const TIME_OPTS = (sel) => TIME_CHOICES.map(m =>
   `<option value="${timeParam(m)}"${m === sel ? ' selected' : ''}>${timeLabel(m)}</option>`).join('');
 const DAY_OPTS = sel => DAY_NAMES.map((d, i) =>
   `<option value="${DAY_KEYS[i]}"${i === sel ? ' selected' : ''}>${d}</option>`).join('');
+// Venue price tier ($–$$$$) and deal price (Under $5 / $5 or less) are different filters.
 const FACETS = [
-  ['price', [['1', '$'], ['2', '$$'], ['3', '$$$'], ['4', '$$$$']]],
-  ['cat', [['cocktail-bar', 'Cocktail'], ['bar-restaurant', 'Bar &amp; Rest.'], ['dive-bar', 'Dive'], ['lounge', 'Lounge']]],
-  ['flag', [['patio', '☀ Patio'], ['rooftop', 'Rooftop'], ['verified', '◆ Verified']]],
+  ['Venue price', 'price', [['1', '$'], ['2', '$$'], ['3', '$$$'], ['4', '$$$$']]],
+  ['Venue type', 'cat', [['cocktail-bar', 'Cocktail'], ['bar-restaurant', 'Bar &amp; Rest.'], ['dive-bar', 'Dive'], ['lounge', 'Lounge']]],
+  ['Offer', 'offer', OFFER_KINDS.map(k => [k, OFFER_LABELS[k]])],
+  ['Deal price', 'deal', [['', 'Any'], ...DEAL_LIMITS.map(k => [k, DEAL_LABELS[k]])]],
+  ['Features', 'flag', [['patio', '☀ Patio'], ['rooftop', 'Rooftop'], ['verified', '◆ Verified']]],
 ];
 
 // Labeled search field. It sits outside the filter form but belongs to it (form=...), so a
@@ -60,9 +64,12 @@ function filterControls(s, path, now, n) {
   }).join('');
   const check = (name, value, label, on, extra = '') =>
     `<label class="fchip"><input type="checkbox" name="${name}" value="${value}"${on ? ' checked' : ''}${extra}><span>${label}</span></label>`;
-  const groups = FACETS.map(([key, opts]) => `<span class="fgroup">${opts.map(([v, label]) =>
+  const radio = (v, label) =>
+    `<label class="fchip"><input type="radio" name="deal" value="${v}"${s.deal === v ? ' checked' : ''}><span>${label}</span></label>`;
+  const on = (key, v) => key === 'price' ? s.price.includes(+v) : key === 'cat' ? s.cat.includes(v) : s.offer.includes(v);
+  const groups = FACETS.map(([title, key, opts], i) => `<div class="fgroup" role="group" aria-labelledby="fg-${i}"><span class="fgroup-k" id="fg-${i}">${title}</span>${opts.map(([v, label]) =>
     key === 'flag' ? check(v, '1', label, s[v])
-      : check(key, v, label, key === 'price' ? s.price.includes(+v) : s.cat.includes(v))).join('')}</span>`).join('');
+      : key === 'deal' ? radio(v, label) : check(key, v, label, on(key, v))).join('')}</div>`).join('');
   return `${searchBar(s, path, n)}
 <nav class="status-rail" data-status-rail aria-label="Which happy hours to show">${rail}</nav>
 <form class="filterform" method="get" action="${esc(path)}" id="hh-filterform" data-filterform>
