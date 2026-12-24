@@ -5,6 +5,7 @@ import { submitBar, reportBar, subscribe } from './forms.js';
 import { sitemap, robots } from './seo.js';
 import { registerAdmin } from './admin.js';
 import { hoodCounts } from './lib/data.js';
+import { runChecks, mode } from './lib/venuecheck.js';
 
 const router = createRouter();
 router.get('/', home);
@@ -26,6 +27,14 @@ router.get('/:city', cityPage);   // /minneapolis, /st-paul (returns null otherw
 router.get('/:hood', hoodPage);   // /nordeast, /lowertown, …
 
 export default {
+  // Cron is not configured (docs/venue-checks.md). Inert unless VENUE_CHECKS is
+  // dry or on and the D1 kill switch is released.
+  async scheduled(event, env, ctx) {
+    if (mode(env) === 'off') return;
+    ctx.waitUntil(runChecks({ db: env.DB, env, fetch: (u, o) => fetch(u, o) })
+      .then(r => console.log(JSON.stringify({ venueChecks: { ...r, results: r.results?.length } })))
+      .catch(err => console.error('venue checks failed', err)));
+  },
   async fetch(request, env, ctx) {
     try {
       const res = await router.handle(request, env, ctx);
