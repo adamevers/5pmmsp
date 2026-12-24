@@ -26,7 +26,7 @@ A **List | Map** toggle (`data-viewswitch`) sits under the filters on the home, 
 | `app.js` growth (switch + glue) | +2.9 KB | +0.8 KB |
 | `style.css` growth | +5.1 KB | +1.0 KB |
 
-No library. Initial page load adds only the switch markup (~0.5 KB) and the CSS/JS growth above; no map request is made until Map is tapped. Clustering 243 venues takes ~0.15 ms per zoom step (Node); pins are rebuilt on zoom/filter change only. Panning moves one layer with a CSS transform. Tiles (opt-in): ≤ ~12 PNGs of ~10–25 KB at 390×500, requested for the current viewport only.
+No library. Initial page load adds only the switch markup (~0.5 KB) and the CSS/JS growth above; no map request is made until Map is tapped. Clustering 243 venues takes ~0.15 ms per zoom step (Node); pins are rebuilt on zoom/filter change only. Panning moves one layer with a CSS transform. Tiles (opt-in): about a dozen PNGs at 390×500 for the current viewport only (count from `tilesFor`; byte size is an estimate, not measured). The map area uses `touch-action:none`, so a swipe that starts on it pans the map; scroll the page from the controls or panel.
 
 ## Checks
 
