@@ -560,7 +560,7 @@ export async function barPage({ env, params, url, ctx }) {
     : '';
   const metaDesc = [
     `${bar.name} happy hour in ${placeLabel(bar)}.`,
-    warning,
+    warning && `${warning}.`,
     !bar.closed && `${checkText}.`,
     windowSummary && `${windowSummary}.`,
     dealLine,

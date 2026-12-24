@@ -1,0 +1,26 @@
+{
+  "crawled": 352,
+  "indexable": 306,
+  "sitemapUrls": 306,
+  "byKind": {
+    "home": 1,
+    "place": 52,
+    "index": 2,
+    "weekday": 7,
+    "late-night": 1,
+    "bar": 241,
+    "static": 2
+  },
+  "noindexCrawled": 40,
+  "linksWithQuery": 258,
+  "defects": 0,
+  "defectsByCode": {},
+  "warnings": 1,
+  "warningList": [
+    {
+      "url": "/bar/b-52-burgers-and-brew-inver-grove-heights",
+      "code": "title-long",
+      "detail": "78 chars"
+    }
+  ]
+}
