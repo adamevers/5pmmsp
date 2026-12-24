@@ -38,8 +38,6 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
         open.className = live ? 'is-open' : 'is-closed';
       }
       if (!card.matches('.card')) continue;
-      card.querySelectorAll('.hh-pill').forEach((pill, i) =>
-        pill.classList.toggle('on', !!hh[i] && isActive(hh[i], moment)));
       const el = card.querySelector('[data-status]');
       if (!el) continue;
       const st = state.view === 'plan' ? describe(hh, now, state) : windowStatus(hh, now);
@@ -192,7 +190,8 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
       c.hidden = !show;
       const note = c.querySelector('[data-deal-match]');
       if (note) {
-        const hit = show && q ? scoreBar(search, q).deal : null;
+        const found = show && q ? scoreBar(search, q).deal : null;
+        const hit = found && found !== c.querySelector('[data-deal]')?.textContent ? found : null;   // no repeat of the deal line
         note.hidden = !hit;
         note.textContent = hit ? `Deal match: ${hit}` : '';
       }
@@ -249,7 +248,7 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
     document.querySelectorAll('[data-q-all]').forEach(a => { a.hidden = !state.q || location.pathname === '/'; });
     // Never rewrite the box while someone is typing in it (it would eat trailing spaces).
     if (qInput && (document.activeElement !== qInput || cleanQuery(qInput.value) !== state.q)) qInput.value = state.q;
-    document.querySelectorAll('[data-keep]').forEach(a => { a.href = a.dataset.keep + q; });
+    document.querySelectorAll('[data-keep]').forEach(a => { a.href = a.dataset.keep + q + (a.dataset.hash || ''); });
     const bad = document.querySelector('[data-invalid]');
     if (bad && !state.invalid.length) bad.hidden = true;
   }
@@ -438,6 +437,20 @@ import { compile, parseQuery, scoreBar, cleanQuery, searchStatus } from './searc
   }
   wireModal('[data-open-report]', 'report-dialog', '[data-close-report]');
   wireModal('[data-open-share]', 'share-dialog', '[data-close-share]');
+  // Card Share / Report arrive as /bar/x#share or #report: open that dialog.
+  const openFromHash = () => {
+    const dlg = document.getElementById({ '#share': 'share-dialog', '#report': 'report-dialog' }[location.hash] || '-');
+    if (dlg && !dlg.open) dlg.showModal();
+  };
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+  // On listings, Share uses the native sheet when there is one (plain bar URL, no filters or location).
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-share]');
+    if (!a || !navigator.share || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    navigator.share({ title: a.dataset.title, url: new URL(a.dataset.keep, location.origin).href }).catch(() => {});
+  });
 
   const copyBtn = document.querySelector('[data-copy-share]');
   if (copyBtn) copyBtn.addEventListener('click', async () => {
