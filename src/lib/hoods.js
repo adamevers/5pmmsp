@@ -45,6 +45,10 @@ export const HOOD_BLURBS = {
   'hamline-midway': 'The midpoint of University Avenue, near Hamline and Allianz Field. Match days fill every patio on the strip.',
 };
 
+export const CITY_BLURBS = {
+  minneapolis: 'Minneapolis has the metro\'s longest happy hour list, from weekday after-work rooms downtown to neighborhood taprooms and rooftops. Windows, deal rules and prices differ a lot by neighborhood.',
+};
+
 /** "3 of them verified" style clause, or '' when nothing is verified. */
 function verifiedClause(bars) {
   const n = bars.filter(b => b.check?.state === 'current').length;

@@ -449,3 +449,15 @@ label.check{display:inline-flex;align-items:center;gap:6px;margin:6px 10px 6px 0
 label.check input{width:auto;margin:0}
 .own-win{border:1px solid rgba(0,0,0,.15);border-radius:8px;margin:8px 0;padding:8px}
 .own-win input[type=time]{width:auto}
+
+/* MSP-16 discovery pages: find-by-need list, per-card reason, guidance sections */
+.finds{margin:0 0 16px}
+.finds h2,.guide h2{font:600 12px "IBM Plex Mono";color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px}
+.finds ul,.guide ul,.picks{list-style:none;padding:0;display:grid;gap:6px}
+.finds li{font:400 14px/1.4 Archivo;color:var(--dim)}
+.finds li a{font-weight:600;color:var(--filament);text-decoration:none;padding:6px 0;display:inline-block}
+.finds li small{font:500 12px "IBM Plex Mono";margin:0 4px}
+.picks{margin:0 0 16px;font:400 14px/1.5 Archivo;color:var(--enamel)}
+.guide{margin:24px 0 0;max-width:68ch;font:400 14px/1.6 Archivo;color:var(--dim)}
+.guide a{color:var(--filament)}
+.why{font:500 12px/1.4 "IBM Plex Mono";color:var(--brew-green);margin:6px 0 0}
