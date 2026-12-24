@@ -40,6 +40,8 @@ with a dated, venue-specific source. See [deal checks](docs/verification.md) for
 
 [Sharing](docs/msp-14.md): list and bar share links, previews and what they leave out.
 
+Journey regression checks (find, compare, share; clock, privacy, manual viewport list): see [MSP-20](docs/msp-20.md).
+
 On-device suggestions (off until `SUGGESTIONS=on`): see [suggestions](docs/msp-19.md).
 
 Owner listing-access requests (off until `OWNER_CLAIMS=on`): see [owner claims](docs/owner-claims.md).
