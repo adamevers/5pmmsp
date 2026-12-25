@@ -228,7 +228,7 @@ test('location privacy: coordinates are never in a request, URL, cookie or share
   }
   assert.ok(seen.every(([, c]) => !c), 'a response set a cookie: ' + JSON.stringify(seen));
   // 6. hosts a page can talk to: fonts, analytics, captcha (forms only) and tiles (map only)
-  const ok = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'a.adamevers.dev', 'challenges.cloudflare.com', '5pmmsp.com', 'www.google.com', 'maps.apple.com', 'tile.openstreetmap.org']);
+  const ok = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'count.throughputstudio.com', 'challenges.cloudflare.com', '5pmmsp.com', 'www.google.com', 'maps.apple.com', 'tile.openstreetmap.org']);
   for (const p of ['/', '/lowertown', '/bar/modist-brewing', '/neighborhoods']) {
     const hosts = [...(await html(p)).matchAll(/<(?:script|link|img|iframe|form)\b[^>]*?(?:src|href|action)="https?:\/\/([^/"]+)/g)].map(m => m[1]);
     for (const h of hosts) assert.ok(ok.has(h), `${p} → ${h}`);

@@ -100,7 +100,7 @@ ${body}
 </div>
 ${includeAppJs ? '<script type="module" src="/app.js?v=19"></script>' : ''}
 ${tracker ? `<!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
-<script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>` : ''}
+<script defer src="https://count.throughputstudio.com/a.js" data-site="5pmmsp.com"></script>` : ''}
 </body>
 </html>`;
 }
