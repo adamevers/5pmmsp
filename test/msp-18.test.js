@@ -2,11 +2,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDb, d1 } from './fixtures/venue-checks.js';
-import { chicagoDate, weekOf, cleanHoods, selectWeek, renderDigest, runDigest, digestToken } from '../src/lib/digest.js';
+import { chicagoDate, weekOf, cleanHoods, selectWeek, renderDigest, runDigest, digestToken, confirmToken, renderConfirmation, POSTAL_PLACEHOLDER } from '../src/lib/digest.js';
 import worker from '../src/worker.js';
 
 const outbound = [];
-globalThis.fetch = async u => { outbound.push(String(u)); throw new Error('no network in tests'); };
+const postmark = []; // Postmark API calls, answered locally; nothing leaves the process
+let postmarkStatus = 200;
+globalThis.fetch = async (u, init) => {
+  if (String(u) === 'https://api.postmarkapp.com/email') {
+    postmark.push({ headers: init.headers, body: JSON.parse(init.body) });
+    return new Response('{}', { status: postmarkStatus });
+  }
+  outbound.push(String(u)); throw new Error('no network in tests');
+};
+const LIVE = { DIGEST_SEND: 'on', DIGEST_POSTAL_ADDRESS: '1 Test St, Minneapolis MN', POSTMARK_TOKEN: 'test-token' };
+const confirmUrl = m => /(\/digest\/confirm\/[^\s"]+)/.exec(m.body.TextBody)[1];
 
 const ASOF = '2026-12-28'; // a Monday
 const WK = weekOf(ASOF);
@@ -121,7 +131,7 @@ test('signup is rate limited per source without revealing it', async () => {
   assert.equal(n(raw, 'SELECT COUNT(*) n FROM digest_subscribers'), 5);
 });
 
-test('confirm, change areas, unsubscribe, one-click unsubscribe, then re-opt-in', async () => {
+test('confirm link, change areas, unsubscribe, one-click unsubscribe, then re-opt-in', async () => {
   const { raw, env } = setup();
   await signup(env, 'pat@example.com');
   const token = await digestToken(env, 1);
@@ -129,22 +139,154 @@ test('confirm, change areas, unsubscribe, one-click unsubscribe, then re-opt-in'
   assert.ok(!(await (await get(env, `/digest/${token}`)).text()).includes('a.adamevers.dev'));
   assert.equal((await get(env, `/digest/1.${'0'.repeat(32)}`)).status, 404); // forged
   assert.equal((await get(env, `/digest/2.${token.split('.')[1]}`)).status, 404); // other id
-  assert.equal((await post(env, `/digest/${token}`, form(['do', 'confirm']))).status, 200);
+  await post(env, `/digest/${token}`, form(['do', 'confirm'], ['hood', 'uptown']));
+  assert.equal(rows(raw)[0].status, 'pending', 'the manage page cannot confirm; only the emailed link can');
+  const c = `/digest/confirm/${await confirmToken(env, 1)}`;
+  assert.equal((await post(env, c, form(['do', 'confirm']))).status, 200);
   assert.equal(rows(raw)[0].status, 'pending', 'confirm needs an area');
-  await post(env, `/digest/${token}`, form(['do', 'confirm'], ['hood', 'uptown'], ['hood', 'seward']));
+  await post(env, c, form(['do', 'confirm'], ['hood', 'uptown'], ['hood', 'seward']));
   assert.deepEqual([rows(raw)[0].status, rows(raw)[0].hoods], ['active', 'uptown,seward']);
   await post(env, `/digest/${token}`, form(['do', 'save'], ['hood', 'nordeast']));
   assert.equal(rows(raw)[0].hoods, 'nordeast');
   await post(env, `/digest/${token}`, form(['do', 'unsubscribe']));
   assert.equal(rows(raw)[0].status, 'unsubscribed');
-  await post(env, `/digest/${token}`, form(['do', 'confirm'], ['hood', 'uptown'])); // can't revive by the old link
+  await post(env, c, form(['do', 'confirm'], ['hood', 'uptown'])); // can't revive by the old link
   assert.equal(rows(raw)[0].status, 'unsubscribed');
+  assert.match(await (await get(env, c)).text(), /Signup cancelled/);
   assert.match(await (await get(env, `/digest/${token}`)).text(), /unsubscribed/);
   await signup(env, 'pat@example.com', ['uptown']);
   assert.deepEqual([rows(raw)[0].status, rows(raw)[0].hoods], ['pending', 'uptown']);
   const one = await post(env, `/digest/${token}`, form(['List-Unsubscribe', 'One-Click']));
   assert.equal(one.status, 200);
   assert.equal(rows(raw)[0].status, 'unsubscribed');
+});
+
+test('double opt-in: signup emails one confirm link; opening it changes nothing until the button', async () => {
+  const { raw, env } = setup(LIVE);
+  postmark.length = 0;
+  await signup(env, 'pat@example.com', ['nordeast', 'uptown']);
+  assert.equal(postmark.length, 1);
+  const m = postmark[0];
+  assert.equal(m.headers['x-postmark-server-token'], 'test-token');
+  assert.deepEqual([m.body.To, m.body.From, m.body.MessageStream, m.body.TrackOpens, m.body.TrackLinks],
+    ['pat@example.com', '5PM MSP <digest@5pmmsp.com>', 'outbound', false, 'None']);
+  assert.match(m.body.Subject, /Confirm your 5PM MSP weekly digest/);
+  for (const part of [m.body.TextBody, m.body.HtmlBody]) {
+    assert.match(part, /Nordeast \+ Uptown/);
+    assert.match(part, /72 hours/);
+    assert.match(part, /ignore this email/);
+    assert.match(part, /1 Test St, Minneapolis MN/);
+  }
+  const path = confirmUrl(m).replace('https://5pmmsp.com', '');
+  const page = await get(env, path);
+  assert.match(await page.text(), /name="do" value="confirm"/);
+  assert.equal(rows(raw)[0].status, 'pending', 'a GET (mail scanner) cannot confirm');
+  assert.ok(!(await (await get(env, path)).text()).includes('a.adamevers.dev'), 'no tracker');
+  await post(env, path, form(['do', 'confirm'], ['hood', 'nordeast'], ['hood', 'uptown']));
+  assert.deepEqual([rows(raw)[0].status, !!rows(raw)[0].confirmed_at], ['active', true]);
+  const again = await (await get(env, path)).text(); // already-confirmed state
+  assert.match(again, /Already confirmed/);
+  assert.match(again, /href="\/digest\/1\.[0-9a-f]{32}"/);
+  await post(env, path, form(['do', 'confirm'], ['hood', 'seward']));
+  assert.equal(rows(raw)[0].hoods, 'nordeast,uptown', 'a second confirm changes nothing');
+  assert.equal(postmark.length, 1);
+});
+
+test('confirm links expire; an expired link can ask for a new one, throttled', async () => {
+  const { raw, env } = setup(LIVE);
+  postmark.length = 0;
+  await signup(env, 'pat@example.com');
+  const old = `/digest/confirm/${await confirmToken(env, 1, Date.now() - 73 * 3600e3)}`;
+  const page = await (await get(env, old)).text();
+  assert.match(page, /This link has expired/);
+  assert.match(page, /name="do" value="resend"/);
+  await post(env, old, form(['do', 'confirm'], ['hood', 'nordeast']));
+  assert.equal(rows(raw)[0].status, 'pending', 'expired link cannot confirm');
+  await post(env, old, form(['do', 'resend']));
+  assert.equal(postmark.length, 1, 'resend inside the throttle window sends nothing new');
+  raw.prepare("UPDATE digest_subscribers SET confirm_sent_at = datetime('now','-11 minutes')").run();
+  await post(env, old, form(['do', 'resend']));
+  assert.equal(postmark.length, 2);
+  await post(env, confirmUrl(postmark[1]).replace('https://5pmmsp.com', ''), form(['do', 'confirm'], ['hood', 'nordeast']));
+  assert.equal(rows(raw)[0].status, 'active');
+  // tampering with the expiry or id breaks the signature
+  const [id, exp, sig] = (await confirmToken(env, 1)).split('.');
+  assert.equal((await get(env, `/digest/confirm/${id}.${+exp + 999999}.${sig}`)).status, 404);
+  assert.equal((await get(env, `/digest/confirm/2.${exp}.${sig}`)).status, 404);
+  assert.equal((await get(env, `/digest/confirm/${await digestToken(env, 1)}`)).status, 404, 'manage token is not a confirm token');
+});
+
+test('signing up again while pending resends once; active, suppressed and unsubscribed-then-reopened behave', async () => {
+  const { raw, env } = setup(LIVE);
+  postmark.length = 0;
+  await signup(env, 'pat@example.com');
+  await signup(env, 'PAT@example.com');
+  assert.equal(postmark.length, 1, 'duplicate within the throttle window');
+  raw.prepare("UPDATE digest_subscribers SET confirm_sent_at = datetime('now','-11 minutes')").run();
+  await signup(env, 'pat@example.com');
+  assert.equal(postmark.length, 2);
+  assert.equal(n(raw, 'SELECT COUNT(*) n FROM digest_subscribers'), 1);
+  await activate(env, raw, 'on@example.com', ['nordeast']);
+  await signup(env, 'on@example.com');
+  raw.prepare("INSERT INTO digest_suppressions (email, reason) VALUES ('bounced@example.com', 'bounce')").run();
+  await signup(env, 'bounced@example.com');
+  assert.equal(postmark.length, 2, 'active and suppressed addresses get no mail');
+  raw.prepare("UPDATE digest_subscribers SET status='unsubscribed' WHERE email='pat@example.com'").run();
+  await post(env, '/api/digest', form(['email', 'pat@example.com'], ['hood', 'seward'], ['optin', '1']), { headers: { 'cf-connecting-ip': '203.0.113.99' } });
+  assert.equal(postmark.length, 3, 're-opt-in sends a fresh confirm');
+});
+
+test('confirmation mail is send-disabled by default and refuses without postal address or sender', async () => {
+  postmark.length = 0;
+  for (const flags of [{ POSTMARK_TOKEN: 't' }, { POSTMARK_TOKEN: 't', DIGEST_SEND: 'dry', DIGEST_POSTAL_ADDRESS: '1 Test St' },
+    { ...LIVE, DIGEST_POSTAL_ADDRESS: '  ' }, { ...LIVE, POSTMARK_TOKEN: undefined }]) {
+    const { raw, env } = setup(flags);
+    assert.equal((await signup(env, 'pat@example.com')).headers.get('location'), '/digest?ok=1');
+    assert.equal(rows(raw)[0].status, 'pending');
+    assert.equal(rows(raw)[0].confirm_sent_at, null, 'no claim without a send');
+  }
+  assert.equal(postmark.length, 0);
+});
+
+test('a failed confirm send releases the throttle so the next try goes out', async () => {
+  const { raw, env } = setup(LIVE);
+  postmark.length = 0;
+  postmarkStatus = 500;
+  try { await signup(env, 'pat@example.com'); } finally { postmarkStatus = 200; }
+  assert.equal(rows(raw)[0].confirm_sent_at, null);
+  await signup(env, 'pat@example.com');
+  assert.equal(postmark.length, 2);
+  assert.ok(rows(raw)[0].confirm_sent_at);
+});
+
+test('the postal address comes from config: placeholder in previews, a real one when set, never hard-coded', async () => {
+  const { raw, env } = setup({ DIGEST_SEND: 'dry' });
+  await activate(env, raw, 'ok@example.com', ['nordeast']);
+  const dry = await runDigest({ env, asOf: ASOF });
+  assert.equal(dry.postalMissing, true);
+  assert.ok(dry.messages[0].text.includes(POSTAL_PLACEHOLDER) && dry.messages[0].html.includes('POSTAL ADDRESS MISSING'));
+  const set = await runDigest({ env: { ...env, DIGEST_POSTAL_ADDRESS: '9 Fake Ave' }, asOf: ASOF });
+  assert.ok(set.messages[0].text.includes('9 Fake Ave') && !set.messages[0].text.includes('MISSING'));
+  assert.match(renderConfirmation({ url: 'u', hoods: ['nordeast'], postal: POSTAL_PLACEHOLDER }).text, /MISSING/);
+});
+
+test('digest sending through the Postmark adapter: broadcast stream, no tracking, one per week', async () => {
+  const { raw, env } = setup(LIVE);
+  await activate(env, raw, 'a@example.com', ['nordeast']);
+  postmark.length = 0;
+  const { postmarkSender } = await import('../src/lib/postmark.js');
+  const send = postmarkSender(env);
+  const r = await runDigest({ env, asOf: ASOF, send });
+  assert.equal(r.sent, 1);
+  const b = postmark[0].body;
+  assert.deepEqual([b.To, b.MessageStream, b.TrackOpens, b.TrackLinks], ['a@example.com', 'broadcast', false, 'None']);
+  assert.ok(b.Headers.some(h => h.Name === 'List-Unsubscribe-Post'));
+  assert.ok(b.TextBody.includes('1 Test St, Minneapolis MN'));
+  await runDigest({ env, asOf: '2026-12-30', send });
+  assert.equal(postmark.length, 1);
+  assert.equal(postmarkSender({}), null, 'no token, no sender');
+  const off = await runDigest({ env: { ...env, POSTMARK_TOKEN: undefined }, asOf: '2027-01-04', send: postmarkSender({}) });
+  assert.match(off.skipped, /no sender/);
 });
 
 test('Chicago weeks: Sunday night Chicago is still the old week', () => {
@@ -247,12 +389,12 @@ test('sending is off by default and refuses without a sender and postal address'
   assert.match((await runDigest({ env, asOf: ASOF })).skipped, /off/);
   const on = { ...env, DIGEST_SEND: 'on' };
   assert.match((await runDigest({ env: on, asOf: ASOF })).skipped, /no sender/);
-  assert.match((await runDigest({ env: on, asOf: ASOF, send: async () => { throw Error('sent'); } })).skipped, /DIGEST_POSTAL/);
+  assert.match((await runDigest({ env: on, asOf: ASOF, send: async () => { throw Error('sent'); } })).skipped, /DIGEST_POSTAL_ADDRESS/);
   assert.equal(n(raw, 'SELECT COUNT(*) n FROM digest_sends'), 0);
 });
 
 test('real mode is idempotent per week, retries one failure, resumes next week', async () => {
-  const { raw, env } = setup({ DIGEST_SEND: 'on', DIGEST_POSTAL: '1 Test St' });
+  const { raw, env } = setup({ DIGEST_SEND: 'on', DIGEST_POSTAL_ADDRESS: '1 Test St' });
   await activate(env, raw, 'a@example.com', ['nordeast']);
   await activate(env, raw, 'b@example.com', ['nordeast']);
   const sent = [];
@@ -271,7 +413,7 @@ test('real mode is idempotent per week, retries one failure, resumes next week',
 });
 
 test('overlapping runs cannot double send', async () => {
-  const { raw, env } = setup({ DIGEST_SEND: 'on', DIGEST_POSTAL: '1 Test St' });
+  const { raw, env } = setup({ DIGEST_SEND: 'on', DIGEST_POSTAL_ADDRESS: '1 Test St' });
   await activate(env, raw, 'a@example.com', ['nordeast']);
   const sent = [];
   const send = async m => { await new Promise(r => setTimeout(r, 5)); sent.push(m.to); };
@@ -280,7 +422,7 @@ test('overlapping runs cannot double send', async () => {
 });
 
 test('unsubscribing between runs stops the next email', async () => {
-  const { raw, env } = setup({ DIGEST_SEND: 'on', DIGEST_POSTAL: '1 Test St' });
+  const { raw, env } = setup({ DIGEST_SEND: 'on', DIGEST_POSTAL_ADDRESS: '1 Test St' });
   const id = await activate(env, raw, 'a@example.com', ['nordeast']);
   const sent = [];
   await post(env, `/digest/${await digestToken(env, id)}`, form(['do', 'unsubscribe']));

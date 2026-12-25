@@ -527,8 +527,10 @@ what you typed (and your email, for the newsletter; unsubscribing is one
 click). Forms are protected by Cloudflare Turnstile, which checks you're
 human. Plus the two counters above. That's the whole list.</p>
 ${digestOpen(env) ? `<p>The weekly digest is a separate list from the occasional news list. If you
-opt in, we keep your email, the neighborhoods you chose, when you agreed and
-when you confirmed. The neighborhoods are ones you tick on the form, never your
+opt in, we email you one link to confirm (it works for 72 hours; nothing else
+is sent until you use it). We keep your email, the neighborhoods you chose, when
+you agreed and when you confirmed. Mail goes out through Postmark, which sees
+your address to deliver it, with its open and click tracking turned off. The neighborhoods are ones you tick on the form, never your
 location. We use them to pick that week's deals and for nothing else. Every
 email links to a page where you can change areas or unsubscribe in one tap.
 Unsubscribing stops the digest at once; we keep your address on file only as

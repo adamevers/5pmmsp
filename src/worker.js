@@ -2,8 +2,9 @@ import { createRouter } from './lib/router.js';
 import { home, hoodPage, cityPage, barPage, submitPage, neighborhoodsPage, privacyPage, dayPage, lateNightPage, notFound } from './pages.js';
 import { barsJson, favCount } from './api.js';
 import { submitBar, reportBar, subscribe } from './forms.js';
-import { digestPage, digestSignup, manageGet, managePost } from './digest.js';
+import { digestPage, digestSignup, manageGet, managePost, confirmGet, confirmPost } from './digest.js';
 import { digestOpen, runDigest } from './lib/digest.js';
+import { postmarkSender } from './lib/postmark.js';
 import { claimPage, submitClaim, ownerKeyPage, ownerOpen, ownerPropose } from './claims.js';
 import { sitemap, robots } from './seo.js';
 import { registerAdmin } from './admin.js';
@@ -18,6 +19,8 @@ router.get('/submit', submitPage);
 router.get('/neighborhoods', neighborhoodsPage);
 router.get('/digest', digestPage);                 // weekly digest: all of these are 404 unless WEEKLY_DIGEST=on
 router.post('/api/digest', digestSignup);
+router.get('/digest/confirm/:token', confirmGet);
+router.post('/digest/confirm/:token', confirmPost);
 router.get('/digest/:token', manageGet);
 router.post('/digest/:token', managePost);
 router.get('/privacy', privacyPage);
@@ -50,9 +53,9 @@ export default {
   // Cron is not configured (docs/venue-checks.md). Inert unless VENUE_CHECKS is
   // dry or on and the D1 kill switch is released.
   async scheduled(event, env, ctx) {
-    // Weekly digest: off unless DIGEST_SEND is dry/on. No sender ships, so `on` refuses (docs/msp-18.md).
+    // Weekly digest: off unless DIGEST_SEND is dry/on. Postmark adapter needs POSTMARK_TOKEN; without it `on` refuses (docs/msp-18.md).
     if (event.cron === DIGEST_CRON) {
-      ctx.waitUntil(runDigest({ env }).then(r => console.log(JSON.stringify({ digest: { ...r, messages: r.messages?.length } })))
+      ctx.waitUntil(runDigest({ env, send: postmarkSender(env) }).then(r => console.log(JSON.stringify({ digest: { ...r, messages: r.messages?.length } })))
         .catch(err => console.error('digest failed', err)));
       return;
     }
