@@ -277,7 +277,7 @@ test('layout accepts an array of JSON-LD nodes', () => {
 
 test('layout loads our own analytics, not Simple Analytics', () => {
   const html = layout({ title: 't', desc: 'd', body: '' });
-  assert.match(html, /src="https:\/\/count\.throughputstudio\.com\/a\.js" data-site="5pmmsp\.com"/);
+  assert.match(html, /src="https:\/\/data\.throughputstudio\.com\/a\.js" data-site="5pmmsp\.com"/);
   assert.doesNotMatch(html, /simpleanalytics/);
 });
 
