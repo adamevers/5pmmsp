@@ -6,6 +6,7 @@ import { digestPage, digestSignup, manageGet, managePost, confirmGet, confirmPos
 import { digestOpen, runDigest } from './lib/digest.js';
 import { postmarkSender } from './lib/postmark.js';
 import { claimPage, submitClaim, ownerKeyPage, ownerOpen, ownerPropose } from './claims.js';
+import { discoveryPage } from './discoverypage.js';
 import { sitemap, robots } from './seo.js';
 import { registerAdmin } from './admin.js';
 import { hoodCounts } from './lib/data.js';
@@ -38,6 +39,8 @@ router.post('/owner/propose', ownerPropose);
 router.post('/api/fav', favCount);
 router.get('/late-night', lateNightPage);
 router.get('/bar/:slug', barPage);
+router.get('/:place/:intent', discoveryPage); // /minneapolis/food, /north-loop/rooftop (null otherwise)
+router.get('/:intent', discoveryPage);       // /rooftop, /after-6pm, /food, /under-5
 router.get('/:day', dayPage);     // /friday, /saturday (returns null otherwise)
 router.get('/:city', cityPage);   // /minneapolis, /st-paul (returns null otherwise)
 router.get('/:hood', hoodPage);   // /nordeast, /lowertown, …

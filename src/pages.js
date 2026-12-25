@@ -4,7 +4,8 @@ import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, f
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow, nextStart } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
-import { hoodIntro, statLine } from './lib/hoods.js';
+import { hoodIntro, statLine, CITY_BLURBS } from './lib/hoods.js';
+import { browseWindows, intentNav, PLACES } from './lib/discovery.js';
 import { parseQuery, byRelevance, searchStatus } from './lib/search.js';
 import {
   parseFilters, filtersQuery, hasFacets, isDefault, momentOf, planLabel, describe, nextUp, emptyText,
@@ -16,14 +17,14 @@ import { OFFER_KINDS, OFFER_LABELS, DEAL_LIMITS, DEAL_LABELS } from './lib/offer
 import { claimsOpen } from './lib/claims.js';
 import { digestOpen } from './lib/digest.js';
 import { suggestionsOn } from './lib/suggest.js';
-const html = body => new Response(body, {
+export const html = body => new Response(body, {
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
 });
 
 const hoodChips = (hoods, qs = '') => `<div class="hoods">${hoods.map(h =>
   `<a class="hood" ${keepAttrs('/' + h.slug, qs)}>${esc(h.name)} <small>${h.count}</small></a>`).join('')}</div>`;
 
-const clock = now => {
+export const clock = now => {
   const h = Math.floor(now.minutes / 60) % 12 || 12;
   const m = String(now.minutes % 60).padStart(2, '0');
   return `${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][now.dow]} ${h}:${m} ${now.minutes < 720 ? 'AM' : 'PM'}`;
@@ -144,7 +145,7 @@ function listMeta(state, path, area, now, count) {
 }
 
 /** Controls + the empty-results block, given the bars that survived the filter. */
-function filterBlock(s, path, now, bars, area = 'Twin Cities', env) {
+export function filterBlock(s, path, now, bars, area = 'Twin Cities', env) {
   const visible = bars.filter(b => barMatches(b, s, now));
   const up = visible.length || s.q ? null : nextUp(bars.map(b => ({ b, name: b.name, windows: schedule(b, now).windows })), momentOf(s, now));
   const empty = `<div class="empty" data-empty${visible.length ? ' hidden' : ''}><p data-empty-text>${esc(emptyText(s))}</p>
@@ -161,7 +162,7 @@ function filterBlock(s, path, now, bars, area = 'Twin Cities', env) {
 // (still crawlable, still linked). Sitemap uses the same threshold.
 export const MIN_INDEXABLE_BARS = 2;
 const sorted = (bars, state) => byRelevance(bars, parseQuery(state.q), barSearch);
-const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
+export const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
 
 export async function home({ env, url }) {
   const subscribed = url.searchParams.get('subscribed');
@@ -233,7 +234,9 @@ ${hoodChips(choices, qs)}`,
   const name = hoodName(params.hood);
   const citySlug = comoCity || bars[0].city;
   const city = cityName(citySlug);
-  const intro = hoodIntro(params.hood, bars);
+  const guided = Object.hasOwn(PLACES, params.hood) && params.hood !== 'twin-cities';
+  // Places with need-based pages get practical links and examples, not a statistics sentence.
+  const intro = guided ? hoodIntro(params.hood, []) : hoodIntro(params.hood, bars);
   const fb = filterBlock(state, `/${params.hood}`, now, bars, name, env);
   return html(layout({
     title: `${name} happy hours — ${city} — 5PM MSP`,
@@ -247,6 +250,7 @@ ${hoodChips(choices, qs)}`,
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a> / <a ${keepAttrs('/' + citySlug, qs)}>${esc(city)}</a></p>
 <div class="hoodline"><h1>${esc(name)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
+${guided ? intentNav(bars, params.hood) : ''}
 ${fb.controls}
 <div data-cards>${sorted(bars, state).map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
 ${fb.empty}
@@ -278,7 +282,8 @@ export async function cityPage({ env, params, url }) {
   if (!bars.length) return null;
   const label = hoods.length ? cityName(city) : placeLabel(bars[0]);
   const fb = filterBlock(state, `/${city}`, now, bars, label, env);
-  const intro = [
+  const guided = Object.hasOwn(PLACES, city) && city !== 'twin-cities';
+  const intro = guided ? [CITY_BLURBS[city], `${hoods.length} neighborhoods with happy hours on file; the links below skip straight to what you need.`].filter(Boolean).join(' ') : [
     hoods.length ? `Happy hours across ${label}, spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.` : `Happy hours across ${label}.`,
     statLine(bars),
   ].filter(Boolean).join(' ');
@@ -294,6 +299,7 @@ export async function cityPage({ env, params, url }) {
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
 <div class="hoodline"><h1>${esc(label)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 <p class="intro">${esc(intro)}</p>
+${guided ? intentNav(bars, city) : ''}
 ${hoods.length ? hoodChips(hoods, qs) : ''}
 ${fb.controls}
 <div data-cards>${sorted(bars, state).map(b => barCard(b, now, { state, qs })).join('')}</div>
@@ -321,7 +327,7 @@ const DAYS = [
 export const DAY_SLUGS = [...DAYS.map(d => d.slug), 'late-night'];
 
 /** Internal link row. Crawlable path into every day page from every list page. */
-const dayLinks = () => `<nav class="daylinks" aria-label="Happy hours by day">
+export const dayLinks = () => `<nav class="daylinks" aria-label="Happy hours by day">
 <span class="dl-k">By day</span>${DAYS.map(d =>
   `<a href="/${d.slug}">${d.name}</a>`).join('')}<a href="/late-night">Late night</a>
 </nav>`;
@@ -347,10 +353,6 @@ ${dayLinks()}
       breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: heading, path }]),
     ],
   }));
-}
-
-function browseWindows(bar) {
-  return openingHours(bar).length ? effectiveWindows(bar) : bar.hh;
 }
 
 export async function dayPage({ env, params, url }) {
