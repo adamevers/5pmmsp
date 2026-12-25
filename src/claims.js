@@ -17,7 +17,7 @@ const page = (opts, status = 200) => new Response(layout({ noindex: true, includ
 });
 
 /** Count one use against a hashed per-source daily ceiling (same table as hearts). True while under the cap. */
-async function underCap(request, env, label, cap) {
+export async function underCap(request, env, label, cap) {
   const day = new Date().toISOString().slice(0, 10);
   const k = await dayKey(env, day, label, request.headers.get('cf-connecting-ip') || '');
   const row = await env.DB.prepare(

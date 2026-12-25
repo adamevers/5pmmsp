@@ -66,7 +66,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=21">
+<link rel="stylesheet" href="/style.css?v=22">
 ${jsonldTags(jsonld)}
 </head>
 <body>
@@ -93,7 +93,7 @@ ${body}
     </div>
   </form>
   <p class="fine"><span class="fine-nav"><a href="/minneapolis">MPLS</a> · <a href="/st-paul">STP</a> ·
-  <a href="/neighborhoods">HOODS</a> · <a href="/submit">ADD A BAR</a> · <a href="/privacy">PRIVACY</a></span><br>
+  <a href="/neighborhoods">HOODS</a> · <a href="/submit">ADD A BAR</a> · <!--digest-link--><a href="/privacy">PRIVACY</a></span><br>
   Free + independent. Deals change — tap the flag on a bar page when one's off.
   Your location never leaves your phone.</p>
 </footer>

@@ -35,7 +35,7 @@ const ST_PAUL = {
   'highland-park': 'Highland Park', 'downtown-st-paul': 'Downtown St Paul',
   frogtown: 'Frogtown', 'hamline-midway': 'Hamline-Midway',
 };
-const neighborhoods = { minneapolis: MINNEAPOLIS, 'st-paul': ST_PAUL };
+export const neighborhoods = { minneapolis: MINNEAPOLIS, 'st-paul': ST_PAUL };
 export const HOODS = { ...MINNEAPOLIS, ...ST_PAUL };
 export const COMO_CITIES = { 'como-minneapolis': 'minneapolis', 'como-st-paul': 'st-paul' };
 export const hoodName = slug => HOODS[slug] || slug;

@@ -1,0 +1,8 @@
+Someone asked for the 5PM MSP weekly digest for Nordeast + Uptown with this address.
+To start it, confirm here. The link works for 72 hours:
+
+https://5pmmsp.com/digest/confirm/1.1767225600.0123456789abcdef0123456789abcdef
+
+If that wasn’t you, ignore this email. You won’t get the digest and we won’t email you again.
+
+[POSTAL ADDRESS MISSING: set DIGEST_POSTAL_ADDRESS before any send]
