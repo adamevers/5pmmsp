@@ -7,7 +7,7 @@ import { listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
 import { HOOD_BLURBS, CITY_BLURBS } from './lib/hoods.js';
 import { parseFilters, filtersQuery, hasFacets } from './lib/filters.js';
 import {
-  resolve, discover, intentNav, restrictions, specifics, INTENTS, PLACES, NEAR_NAMES, MIN_RESULTS, FRESH_DAYS,
+  resolve, discover, intentNav, restrictions, specifics, INTENTS, PLACES, NEAR_NAMES, MIN_RESULTS, MIN_VERIFIED, FRESH_DAYS,
 } from './lib/discovery.js';
 import { html, clock, filterBlock, plural, dayLinks } from './pages.js';
 
@@ -64,7 +64,7 @@ ${fb.controls}
 ${fb.empty}
 ${members.length ? `<section class="guide"><h2>How we choose</h2>
 <p>${esc(def.criteria)} Ordered by: verified checks first, then ${esc(def.order)}. We do not rank by popularity or accept payment, and we do not call any of these “the best”: this is a list of what the data supports.
-${page.fresh} of ${members.length} ${members.length === 1 ? 'has' : 'have'} a deal check dated in the last ${FRESH_DAYS} days; each card shows its own check state.</p></section>
+${page.fresh} of ${members.length} ${members.length === 1 ? 'is' : 'are'} Verified (deal checked in the last ${FRESH_DAYS} days). This page is indexed once ${MIN_VERIFIED} are.</p></section>
 <section class="guide"><h2>Before you go</h2><p>${esc(def.tip)}</p>
 ${rs.length ? `<ul>${rs.map(x => `<li><a ${keepAttrs('/bar/' + x.bar.slug, qs)}>${esc(x.bar.name)}</a>: ${esc(x.text)}</li>`).join('')}</ul>` : '<p>No restrictions are written in this page\'s deal copy; venues can still limit a deal by seating area or day.</p>'}</section>` : ''}
 ${alts.length ? `<section class="guide"><h2>Nearby and related</h2><ul>${alts.join('')}</ul></section>` : ''}

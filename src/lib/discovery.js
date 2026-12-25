@@ -7,13 +7,14 @@
 import { hasDow, fmtDows, fmtWindow, fmtTime, openingHours, effectiveWindows, TO_CLOSE } from './time.js';
 import { offerHits } from './filters.js';
 import { priceText } from './offers.js';
-import { checkedDate, todayChicago } from './verification.js';
+import { FRESH_DAYS } from './verification.js';
+export { FRESH_DAYS };
 import { esc } from './html.js';
 
-/** Fewest matching bars for an indexable page, and fewest of those with a dated check. */
+/** Fewest matching bars for an indexable page. */
 export const MIN_RESULTS = 3;
-/** A check older than this no longer counts toward "fresh" (the card still says Needs recheck after 90). */
-export const FRESH_DAYS = 180;
+/** Fewest of those bars that must be "Verified" (the sitewide 90-day check, verification.js) for a page to index. */
+export const MIN_VERIFIED = 3;
 const SIX_PM = 1080;
 
 export const browseWindows = bar => openingHours(bar).length ? effectiveWindows(bar) : bar.hh;
@@ -92,40 +93,39 @@ export function resolve({ place = 'twin-cities', intent }) {
   return { place, intent };
 }
 
-const isFresh = (bar, today) => {
-  const d = checkedDate(bar.last_verified, today);
-  return !!d && Date.parse(today) - Date.parse(d) <= FRESH_DAYS * 86400000;
-};
-const tier = bar => bar.check?.state === 'current' ? 0 : 1;
+// One definition of fresh sitewide: the card's own Verified state (90 days, source, complete windows).
+const isVerified = bar => bar.check?.state === 'current';
+const tier = bar => isVerified(bar) ? 0 : 1;
 
 /**
- * Members of one page, ordered. `fresh` counts members with a check dated within FRESH_DAYS.
- * `indexable` needs MIN_RESULTS members, MIN_RESULTS fresh ones, and (for a sub-place) a
- * member set different from the same intent across the whole metro.
+ * Members of one page, ordered. `fresh` counts members whose card shows Verified (FRESH_DAYS in
+ * verification.js). `indexable` needs MIN_RESULTS members, MIN_VERIFIED verified ones, and (for a
+ * sub-place) a member set different from the metro-wide page. It flips on by itself as listings are
+ * re-verified. `short` = re-verifications still needed (null when too few listings match for re-verifying to help).
  */
-export function discover(bars, place, intent, today = todayChicago()) {
+export function discover(bars, place, intent) {
   const def = INTENTS[intent];
   const members = (pl) => bars.filter(PLACES[pl].in)
     .map(bar => ({ bar, items: def.items(bar) })).filter(m => m.items.length);
   const list = members(place).sort((a, z) =>
     tier(a.bar) - tier(z.bar) || def.sort(a, z) || a.bar.name.localeCompare(z.bar.name));
-  const fresh = list.filter(m => isFresh(m.bar, today)).length;
+  const fresh = list.filter(m => isVerified(m.bar)).length;
   let duplicate = false;
   if (place !== 'twin-cities') {
     const metro = new Set(members('twin-cities').map(m => m.bar.slug));
     duplicate = list.length === metro.size && list.every(m => metro.has(m.bar.slug));
   }
-  const why = list.length < MIN_RESULTS ? `only ${list.length} match` : fresh < MIN_RESULTS ? `only ${fresh} with a check in the last ${FRESH_DAYS} days`
+  const why = list.length < MIN_RESULTS ? `only ${list.length} match` : fresh < MIN_VERIFIED ? `only ${fresh} Verified (checked in the last ${FRESH_DAYS} days)`
     : duplicate ? 'same bars as the metro-wide page' : '';
-  return { place, intent, path: discoveryPath(place, intent), list, fresh, indexable: !why, why };
+  return { place, intent, path: discoveryPath(place, intent), list, fresh, indexable: !why, why, short: list.length < MIN_VERIFIED ? null : Math.max(0, MIN_VERIFIED - fresh) };
 }
 
 /** Every registered page (existing /saturday is left to dayPage). */
-export function allPages(bars, today) {
+export function allPages(bars) {
   const out = [];
   for (const place of Object.keys(PLACES)) for (const intent of Object.keys(INTENTS)) {
     if (place === 'twin-cities' && intent === 'saturday') continue;
-    out.push(discover(bars, place, intent, today));
+    out.push(discover(bars, place, intent));
   }
   return out;
 }
@@ -174,11 +174,11 @@ export function specifics(page) {
  * "Find by need" links for a place: one line per intent that has at least one match, with a
  * real example. Indexable-or-not pages are linked alike (thin ones are noindex, not hidden).
  */
-export function intentNav(bars, place, { skip = null, today } = {}) {
+export function intentNav(bars, place, { skip = null } = {}) {
   const rows = [];
   for (const intent of Object.keys(INTENTS)) {
     if (intent === skip) continue;
-    const d = discover(bars, place, intent, today);
+    const d = discover(bars, place, intent);
     if (!d.list.length) continue;
     const ex = d.list[0];
     rows.push(`<li><a href="${esc(d.path)}">${esc(INTENTS[intent].short)}</a> <small>${d.list.length}</small> <span>${esc(ex.bar.name)}: ${esc(ex.items[0].text)}</span></li>`);
