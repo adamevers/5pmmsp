@@ -165,7 +165,7 @@ test('guidance sections state criteria, ordering and restrictions; no "best" cla
 
 test('discovery pages carry the tracker and a list schema; no location is requested', async () => {
   const { html } = await text('/after-6pm');
-  assert.match(html, /a\.adamevers\.dev\/a\.js/);
+  assert.match(html, /data\.throughputstudio\.com\/a\.js/);
   assert.match(html, /"@type":"CollectionPage"/);
   assert.match(html, /"@type":"BreadcrumbList"/);
 });

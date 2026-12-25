@@ -23,7 +23,7 @@ export async function discoveryPage({ env, params, url }) {
   const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
   const heading = def.title(place.name);
   const members = page.list;
-  const fb = filterBlock(state, page.path, now, members.map(m => m.bar));
+  const fb = filterBlock(state, page.path, now, members.map(m => m.bar), place.name, env);
   // Name the window/offer that put each bar here, right on its card.
   const cards = members.map(m => barCard(m.bar, now, { state, qs }).replace('<div class="meta">',
     `<p class="why">Why it\'s here: ${esc(m.items.slice(0, 2).map(i => i.text).join(' · '))}</p><div class="meta">`)).join('');

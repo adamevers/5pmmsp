@@ -1,6 +1,6 @@
 // Minimal offline shell: cache the static skin; pages stay network-first.
-const CACHE = '5pmmsp-v6';
-const SHELL = ['/style.css', '/app.js?v=16', '/time.js', '/filters.js', '/search.js', '/offers.js', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = '5pmmsp-v8';
+const SHELL = ['/style.css', '/app.js?v=19', '/time.js', '/filters.js', '/search.js', '/offers.js', '/share.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();   // take over on update — don't wait for every tab to close

@@ -40,7 +40,7 @@ function jsonldTags(jsonld) {
   ).join('\n');
 }
 
-export function layout({ title, desc, path = '/', body, jsonld = null, includeAppJs = true, wide = false, ogImage = '/og.png', noindex = false, brandH1 = false, tracker = true }) {
+export function layout({ title, desc, path = '/', body, jsonld = null, includeAppJs = true, wide = false, ogImage = '/og.png', noindex = false, brandH1 = false, tracker = true, ogUrl = null }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -52,7 +52,7 @@ export function layout({ title, desc, path = '/', body, jsonld = null, includeAp
 ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="https://5pmmsp.com${esc(path)}">
+<meta property="og:url" content="https://5pmmsp.com${esc(ogUrl || path)}">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://5pmmsp.com${esc(ogImage)}">
 <meta property="og:image:width" content="1200">
@@ -66,7 +66,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=18">
+<link rel="stylesheet" href="/style.css?v=21">
 ${jsonldTags(jsonld)}
 </head>
 <body>
@@ -98,9 +98,9 @@ ${body}
   Your location never leaves your phone.</p>
 </footer>
 </div>
-${includeAppJs ? '<script type="module" src="/app.js?v=16"></script>' : ''}
+${includeAppJs ? '<script type="module" src="/app.js?v=19"></script>' : ''}
 ${tracker ? `<!-- Our own cookieless counter: no IP stored, visitor id rotates daily. -->
-<script defer src="https://a.adamevers.dev/a.js" data-site="5pmmsp.com"></script>` : ''}
+<script defer src="https://data.throughputstudio.com/a.js" data-site="5pmmsp.com"></script>` : ''}
 </body>
 </html>`;
 }
