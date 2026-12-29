@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 import { storageLocation } from '../src/lib/data.js';
+import { todayChicago } from '../src/lib/verification.js';
 import { parseFilters, filtersQuery } from '../src/lib/filters.js';
 import { nowInChicago, effectiveWindows } from '../src/lib/time.js';
 import {
@@ -174,7 +175,10 @@ test('SSR: Tuesday share text names Tuesday, its offer and conditions, and a lin
 });
 
 test('SSR: existing bar links still work and stay indexable with a clean canonical', async () => {
+  const row = rows.find(r => r.slug === 'modist-brewing'), was = { ...row };
+  Object.assign(row, { verified: 1, last_verified: todayChicago(), deal_source: `${row.website}/happy-hour` });
   const { status, html } = await page('/bar/modist-brewing');
+  Object.assign(row, was);
   assert.equal(status, 200);
   assert.doesNotMatch(html, /name="robots"/);
   assert.equal(meta(html, /og:url" content="([^"]*)"/), 'https://5pmmsp.com/bar/modist-brewing');

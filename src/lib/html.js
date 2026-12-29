@@ -1,6 +1,7 @@
 // SSR building blocks: escape, page layout, bar card.
 import { isActive, openingHours, effectiveWindows, windowStatus, fmtWindow, fmtDows } from './time.js';
 import { placeLabel, CITIES, HOODS, categoryName, priceLabel } from './data.js';
+import { dealDisplay } from '../../public/deals.js';
 import { dealCheck } from './verification.js';
 import { describe, matches, momentOf, hasOfferFacet, offerSupport } from './filters.js';
 import { compile, placeTerms, scoreBar, parseQuery } from './search.js';
@@ -247,7 +248,7 @@ export function barCard(bar, now, { showHood = true, dist = true, link = true, s
     ? `<span class="hh-none">Advertised ${fmtDows(shown[0].dow_mask)} ${fmtWindow(shown[0])}, unconfirmed</span>`
     : !windows.length ? '<span class="hh-none">Times not on file</span>' : '';
   const more = shown.length > 1 ? `<span class="more">+${shown.length - 1} more on details</span>` : '';
-  const deal = windows.length ? st.deal : shown[0]?.deals;
+  const deal = windows.length ? st.deal : dealDisplay(shown[0]?.deals);
   const support = state && hasOfferFacet(state) && !hidden ? offerSupport(offerItem(bar, now), state, now) : [];
   const dealHit = state?.q ? scoreBar(barSearch(bar), parseQuery(state.q)).deal : null;
   const dealText = dealHit && dealHit !== deal ? dealHit : '';   // never repeat the deal line

@@ -14,7 +14,8 @@ test('seed crawl: no defects across every public route', opts, async () => {
   const { counts, defects } = await crawlMod.crawl(crawlMod.buildEnv());
   assert.deepEqual(defects, []);
   assert.equal(counts.sitemapUrls, counts.indexable);
-  assert.ok(counts.byKind.bar > 200 && counts.byKind.weekday === 7);
+  // Bar pages stay crawlable; only finished ones (MSP-22) are indexable.
+  assert.ok(counts.crawled > 200 && counts.byKind.weekday === 7);
 });
 
 test('closed venue: page resolves, noindex, no BarOrPub, off lists and sitemap', opts, async () => {

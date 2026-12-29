@@ -1,4 +1,6 @@
-import { webUrl } from './lib/verification.js';
+import { webUrl, dealCheck } from './lib/verification.js';
+import { dealDisplay, dealMissing, hasConcreteDeal, MISSING_DEAL_TEXT } from '../public/deals.js';
+import { publicNote } from './lib/notes.js';
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
 import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel, directionsQuery, fitTitle } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
@@ -161,6 +163,14 @@ export function filterBlock(s, path, now, bars, area = 'Twin Cities', env) {
 // A list of one bar repeats that bar's own page, so it stays out of the index
 // (still crawlable, still linked). Sitemap uses the same threshold.
 export const MIN_INDEXABLE_BARS = 2;
+
+/**
+ * A bar page is offered to Google only when it is finished: open, at least one
+ * concrete deal, and a current check. Other pages still work and are linked.
+ */
+export const barIndexable = bar => !bar.closed
+  && (bar.hh || []).some(h => hasConcreteDeal(h.deals))
+  && (bar.check || dealCheck(bar)).state === 'current';
 const sorted = (bars, state) => byRelevance(bars, parseQuery(state.q), barSearch);
 export const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
 
@@ -609,8 +619,8 @@ export async function barPage({ env, params, url, ctx }) {
 
   // The actual deals as quote lines under the panel.
   const dealQuotes = shown.filter(h => h.deals)
-    .map(h => `<p class="deal-quote">${fmtDows(h.dow_mask)} ${fmtWindow(h)} · “${esc(h.deals)}”</p>`).join('');
-  const dealLine = shown[0]?.deals;
+    .map(h => `<p class="deal-quote">${fmtDows(h.dow_mask)} ${fmtWindow(h)} · ${dealMissing(h.deals) ? esc(MISSING_DEAL_TEXT) : `“${esc(h.deals)}”`}</p>`).join('');
+  const dealLine = dealDisplay(shown[0]?.deals);
   // Share text only: swap unambiguous food/drink words for emojis — texts read
   // tighter and iMessage previews cut off later. The page keeps the real words.
   const EMOJIFY = [
@@ -638,8 +648,8 @@ export async function barPage({ env, params, url, ctx }) {
   const moment = bar.closed ? null : barShareMoment(fstate, candidates, now);
   const { live, hits } = moment ? barShareFeature(candidates, fstate, moment) : { live: [], hits: [] };
   const upNext = moment && !live.length ? nextStart(candidates, moment) : null;
-  const featured = !moment ? shown.map(h => windowLine(h, h.deals && emojify(h.deals)))
-    : live.length ? live.map((h, i) => `${i ? '' : momentLabel(moment) + ': '}${windowLine(h, h.deals && emojify(h.deals))}`)
+  const featured = !moment ? shown.map(h => windowLine(h, h.deals && emojify(dealDisplay(h.deals))))
+    : live.length ? live.map((h, i) => `${i ? '' : momentLabel(moment) + ': '}${windowLine(h, h.deals && emojify(dealDisplay(h.deals)))}`)
     : [`Nothing listed for ${momentLabel(moment)}.`, upNext && `Next: ${DAY_NAMES[upNext.dow].slice(0, 3)} ${fmtWindow(upNext.hh)}`];
   const matching = [...new Set(hits.map(x => `“${emojify(x.offer.text)}”`))].slice(0, 3);
   const shareQ = barShareQuery(fstate, moment);
@@ -677,7 +687,7 @@ export async function barPage({ env, params, url, ctx }) {
     ogUrl: planned ? `/bar/${bar.slug}${shareQ}` : null,
     // Closed venues keep a resolving page so existing links don't 404, but
     // they're dropped from every listing and told not to stay in the index.
-    noindex: !!bar.closed || !isDefault(fstate),
+    noindex: !barIndexable(bar) || !isDefault(fstate),
     body: `
 <p class="crumb">${crumbs.map(c => `<a ${keepAttrs(c.path, qs)}>${esc(c.name)}</a>`).join(' / ')}</p>
 <div class="bar-head"><h1>${esc(bar.name)}</h1><div class="bar-actions">${favBtn(bar, favN)}</div></div>
@@ -696,7 +706,7 @@ ${dealQuotes}
   <button type="button" data-open-share aria-label="Share">${icon('share')}<span class="blbl">Share</span></button>
   <button type="button" class="icon-only" data-open-report aria-label="Report a change" title="Report a change">${icon('flag')}</button>
 </div>
-${bar.notes ? `<p class="hint" style="text-align:left">${esc(bar.notes)}</p>` : ''}
+${publicNote(bar.notes) ? `<p class="hint" style="text-align:left">${esc(publicNote(bar.notes))}</p>` : ''}
 ${claimsOpen(env) && !bar.closed ? `<p class="hint" style="text-align:left"><a href="/bar/${esc(bar.slug)}/claim" rel="nofollow">Own or manage this place? Request listing access</a></p>` : ''}
 ${ok === 'report' ? '<div class="ok-note">Got it — thanks. We review every report before changing a listing.</div>' : ''}
 <dialog id="share-dialog" class="modal">

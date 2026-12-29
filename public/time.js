@@ -1,6 +1,8 @@
 // Happy-hour time logic. All calculations in America/Chicago.
 // dow: 0=Mon … 6=Sun. Windows: minutes-since-midnight; end_min <= start_min
 // means an overnight interval after resolving the HH-only "to close" marker.
+import { dealDisplay } from './deals.js';
+
 export const TO_CLOSE = -1;
 
 const TZ = 'America/Chicago';
@@ -166,12 +168,12 @@ export function fmtLeft(m) {
 
 export function windowStatus(windows, now) {
   const active = windows.find(h => isActive(h, now));
-  if (active) return { cls: 'now', text: `ends in ${fmtLeft(minutesLeft(active, now))}`, deal: active.deals };
+  if (active) return { cls: 'now', text: `ends in ${fmtLeft(minutesLeft(active, now))}`, deal: dealDisplay(active.deals) };
   const next = nextStart(windows, now);
   const text = !next ? '' : next.inMinutes < 1440
     ? `next: in ${fmtLeft(next.inMinutes)}`
     : `next: ${DOW_NAMES[next.dow]} ${fmtWindow(next.hh)}`;
-  return { cls: 'next', text, deal: next?.hh.deals };
+  return { cls: 'next', text, deal: dealDisplay(next?.hh.deals) };
 }
 
 /** 900 → "3 PM", 930 → "3:30 PM". */
