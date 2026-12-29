@@ -22,6 +22,7 @@ export const barsWord = n => plural(n, 'bar', 'bars');
 export const placeHeading = (name, n) => `${name} happy hour: times and deals at ${barsWord(n)}`;
 export const placeTitle = (name, n) => fitTitle(placeHeading(name, n));
 
+const stop = s => s.replace(/\.+$/, '') + '.';
 const nameList = (names, limit = 3) => names.length <= limit
   ? (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])
   : `${names.slice(0, limit).join(', ')} and ${names.length - limit} more`;
@@ -46,9 +47,9 @@ export function placeFacts(bars) {
   const at = pick => nameList([...new Set(rows.filter(pick).map(r => r.bar.name))]);
   const lastText = last === 4000 ? 'close' : fmtTime(last % 1440);
   const [a, z] = [at(r => r.w.start_min === first), at(r => endKey(r.w) === last)];
-  out.push(a === z
-    ? `Happy hours here start as early as ${fmtTime(first)} and run as late as ${lastText} at ${a}.`
-    : `Happy hours here start as early as ${fmtTime(first)} at ${a} and run as late as ${lastText} at ${z}.`);
+  out.push(stop(a === z
+    ? `Happy hours here start as early as ${fmtTime(first)} and run as late as ${lastText} at ${a}`
+    : `Happy hours here start as early as ${fmtTime(first)} at ${a} and run as late as ${lastText} at ${z}`));
 
   // Lowest final price in the deal copy ($3), not discounts ("$1 off").
   let best = null;
@@ -59,7 +60,7 @@ export function placeFacts(bars) {
   }
   if (best) {
     const clause = best.o.text.length <= 32 ? ` (“${best.o.text}”)` : '';
-    out.push(`The lowest price listed is $${Number.isInteger(best.o.amount) ? best.o.amount : best.o.amount.toFixed(2)}${clause} at ${best.bar.name}, ${checkNote(best.bar)}.`);
+    out.push(stop(`The lowest price listed is $${Number.isInteger(best.o.amount) ? best.o.amount : best.o.amount.toFixed(2)}${clause} at ${best.bar.name}, ${checkNote(best.bar)}`));
   }
 
   const weekend = bars.map(bar => {
@@ -67,8 +68,8 @@ export function placeFacts(bars) {
     return days.length ? { bar, days } : null;
   }).filter(Boolean);
   if (weekend.length) {
-    const shown = weekend.slice(0, 4).map(x => `${x.bar.name} (${x.days.join(' and ')})`);
-    out.push(`On the weekend: ${shown.join(', ')}${weekend.length > 4 ? ` and ${weekend.length - 4} more` : ''}.`);
+    const shown = weekend.slice(0, 3).map(x => `${x.bar.name} (${x.days.join(' and ')})`);
+    out.push(stop(`On the weekend: ${shown.join(', ')}${weekend.length > 3 ? ` and ${weekend.length - 3} more` : ''}`));
   }
 
   const patios = bars.filter(b => b.patio).length;
