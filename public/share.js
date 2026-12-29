@@ -1,6 +1,7 @@
 // Sharing: turn the on-screen list (or one bar) into a public URL + preview text.
 // Shared by the worker and app.js. Only public filter state ever goes into a link:
 // never location or distance, never saved bars (device-local), never recommendations.
+import { dealDisplay } from './deals.js';
 import { isActive, nextStart, fmtTime, fmtWindow, fmtDows } from './time.js';
 import {
   DAY_NAMES, filtersQuery, offerHits, offerLabel, hasOfferFacet, parseFilters, CATEGORIES,
@@ -92,7 +93,7 @@ export function barShareFeature(windows, s, moment) {
 }
 
 /** One line per featured window: "Mon–Wed 4–6 PM · $5 Dreamyard…" (conditions are the deal copy, unedited). */
-export const windowLine = (h, deals = h.deals) => `${fmtDows(h.dow_mask)} ${fmtWindow(h)}${deals ? ' · ' + deals : ''}`;
+export const windowLine = (h, deals = dealDisplay(h.deals)) => `${fmtDows(h.dow_mask)} ${fmtWindow(h)}${deals ? ' · ' + deals : ''}`;
 
 // ── Browser actions (injectable so they test without a browser) ──────────────
 

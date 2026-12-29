@@ -2,6 +2,7 @@
 // Imported by the worker (SSR) and by app.js so both always agree.
 // Privacy: state is only view/day/time/facets. Never location, never saved IDs.
 import { isActive, nextStart, windowStatus, fmtTime, fmtWindow, fmtDows } from './time.js';
+import { dealDisplay } from './deals.js';
 import { cleanQuery, parseQuery, scoreBar } from './search.js';
 import { offersFor, hasKind, withinLimit, priceText, OFFER_KINDS, OFFER_LABELS, DEAL_LIMITS, DEAL_LABELS } from './offers.js';
 
@@ -175,7 +176,7 @@ export function describe(windows, now, s) {
   if (s.view === 'plan') {
     const at = planLabel(s);
     const m = windows.find(h => isActive(h, momentOf(s, now)));
-    if (m) return { cls: 'plan', text: `${at}: ${fmtDows(m.dow_mask)} ${fmtWindow(m)}`, deal: m.deals || '' };
+    if (m) return { cls: 'plan', text: `${at}: ${fmtDows(m.dow_mask)} ${fmtWindow(m)}`, deal: dealDisplay(m.deals) || '' };
     const next = nextStart(windows, momentOf(s, now));
     return { cls: 'next', text: `Nothing at ${at}${next ? ` · next ${fmtDows(next.hh.dow_mask)} ${fmtWindow(next.hh)}` : ''}`, deal: '' };
   }

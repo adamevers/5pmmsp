@@ -13,7 +13,7 @@ const BARS = [
     neighborhood: 'nordeast', lat: 45.0, lng: -93.26, address: '77 13th Ave NE',
     state: 'MN', zip: '55413', price: 2, category: 'dive-bar', food: 'Burgers',
     website: 'https://example.com', instagram: 'grainbelttap',
-    patio: 1, rooftop: 0, skyway: 0, verified: 1, last_verified: '2026-07-25',
+    patio: 1, rooftop: 0, skyway: 0, verified: 1, last_verified: todayChicago(), deal_source: 'https://example.com/happy-hour',
     notes: null, seating: 'Bar stools',
     hours: JSON.stringify([{ dow_mask: 127, start_min: 660, end_min: 1440 }]),
   },

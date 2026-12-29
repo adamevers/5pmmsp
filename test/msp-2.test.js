@@ -105,7 +105,8 @@ test('MSP-2 archives Kim’s outside search, roulette cards, listings and sitema
   }
   for (const path of ['/', '/uptown', '/minneapolis', '/monday', '/api/bars.json', '/sitemap.xml']) {
     const body = await get(path);
-    assert.match(body, /centro-nicollet/);
+    // Fixture bars are 2026-08 checks: stale, so out of the sitemap (MSP-22).
+    if (path !== '/sitemap.xml') assert.match(body, /centro-nicollet/);
     assert.doesNotMatch(body, /kims-uptown/);
   }
   const archived = await get('/bar/kims-uptown');
