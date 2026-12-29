@@ -36,7 +36,7 @@ test('a one-bar city is crawlable but noindex and out of the sitemap', opts, asy
   const env = crawlMod.buildEnv();
   const html = await (await fetchFrom(env, '/andover')).text();
   assert.match(html, /<meta name="robots" content="noindex,follow">/);
-  assert.match(html, /<h1>Andover, MN<\/h1>/);
+  assert.match(html, /<h1>Andover happy hour: times and deals at 1 bar<\/h1>/);
   assert.doesNotMatch(await (await fetchFrom(env, '/sitemap.xml')).text(), /\/andover</);
 });
 

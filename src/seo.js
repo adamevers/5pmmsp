@@ -1,25 +1,23 @@
 // /sitemap.xml + /robots.txt
-import { hoodCounts, CITIES } from './lib/data.js';
 import { allBarsWithHH } from './lib/data.js';
+import { placeGroups, placeIndexable } from './lib/placepage.js';
 import { allPages } from './lib/discovery.js';
-import { DAY_SLUGS, MIN_INDEXABLE_BARS, barIndexable } from './pages.js';
+import { DAY_SLUGS, barIndexable } from './pages.js';
 
 export async function sitemap({ env }) {
-  const bars = await env.DB.prepare('SELECT slug, city FROM bars WHERE closed = 0 ORDER BY slug').all();
-  const hoods = await hoodCounts(env.DB);
-  // List pages with one bar duplicate that bar's page and are noindex (see
-  // MIN_INDEXABLE_BARS), so they stay out of the sitemap too. A 404 in the
-  // sitemap is a crawl-budget leak and an avoidable Search Console error.
-  const perCity = {};
-  for (const b of bars.results) perCity[b.city] = (perCity[b.city] || 0) + 1;
-  const cities = Object.keys(perCity).filter(c => CITIES[c] && perCity[c] >= MIN_INDEXABLE_BARS);
-  // Discovery pages only when they clear the result and freshness bar (lib/discovery.js).
+  // City and neighborhood pages index only with MIN_DEAL_BARS bars that state a concrete deal
+  // (placepage.js); the rest stay crawlable and out of the sitemap. A 404 in the sitemap is a
+  // crawl-budget leak and an avoidable Search Console error.
   const open = await allBarsWithHH(env.DB);
+  const places = placeGroups(open).filter(g => placeIndexable(g.bars));
+  const cities = places.filter(g => g.kind === 'city').map(g => g.slug).sort();
+  const hoods = places.filter(g => g.kind === 'hood').map(g => g.slug);
+  // Discovery pages only when they clear the result and freshness bar (lib/discovery.js).
   const discovery = allPages(open).filter(p => p.indexable).map(p => p.path);
   const urls = [...new Set([
     '/', ...cities.map(c => `/${c}`),
     '/como',
-    ...hoods.filter(h => h.count >= MIN_INDEXABLE_BARS).map(h => `/${h.slug}`),
+    ...hoods.map(h => `/${h}`),
     ...DAY_SLUGS.map(d => `/${d}`),
     ...discovery,
     ...open.filter(barIndexable).sort((a, b) => (a.slug < b.slug ? -1 : 1)).map(b => `/bar/${b.slug}`),

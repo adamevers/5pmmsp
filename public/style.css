@@ -563,3 +563,30 @@ label.check input{width:auto;margin:0}
 .ls-acts{display:flex;gap:10px;flex-wrap:wrap}
 .ls-acts button{min-height:44px}
 .panel .ls-acts .ghost{background:transparent;color:var(--ink);border:2px solid #B8AD98}
+
+/* MSP-23: place pages — plain table, facts, nearby links */
+.intro.facts{color:var(--enamel)}
+.hoodline h1{font-size:28px;line-height:1.05}
+@media (min-width:700px){.hoodline h1{font-size:34px}}
+.ptable{width:100%;border-collapse:collapse;margin:0 0 6px;font:400 14px/1.4 Archivo;color:var(--enamel)}
+.ptable th,.ptable td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid #24334F;font-weight:400}
+.ptable thead th{font:500 11px "IBM Plex Mono";color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.ptable .pt-bar a{font-weight:600;color:var(--filament);text-decoration:none}
+.ptable .pt-days,.ptable .pt-times,.ptable .pt-chk{font:400 13px/1.4 "IBM Plex Mono"}
+.ptable .pt-days,.ptable .pt-times{white-space:nowrap}
+.ptable .pt-chk,.ptable .pt-more{color:var(--dim)}
+.ptable .stale{color:var(--cap-red)}
+.pt-all{margin:6px 0 14px;font:600 14px Archivo}
+.pt-all a,.related a{color:var(--filament);text-decoration:none}
+@media (max-width:640px){
+  .ptable,.ptable tbody,.ptable tr,.ptable th,.ptable td{display:block}
+  .ptable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .ptable tr{display:grid;grid-template-columns:auto 1fr;column-gap:12px;padding:9px 0;border-bottom:1px solid #24334F}
+  .ptable th,.ptable td{border:0;padding:0}
+  .ptable .pt-bar{grid-column:1/-1;font-size:15px}
+  .ptable .pt-deal,.ptable .pt-chk{grid-column:1/-1}
+  .ptable .pt-chk{font-size:12px}
+}
+.related{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:10px 0 16px;font:600 14px Archivo}
+.related .rel-k{font:500 12px "IBM Plex Mono";color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.related small{font:500 12px "IBM Plex Mono";color:var(--dim)}

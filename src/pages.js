@@ -1,12 +1,13 @@
 import { webUrl, dealCheck } from './lib/verification.js';
-import { dealDisplay, dealMissing, hasConcreteDeal, MISSING_DEAL_TEXT } from '../public/deals.js';
+import { dealDisplay, dealMissing, MISSING_DEAL_TEXT } from '../public/deals.js';
 import { publicNote } from './lib/notes.js';
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
 import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel, directionsQuery, fitTitle } from './lib/html.js';
 import { allBarsWithHH, barBySlug, hoodCounts, hoodName, placeLabel, CITIES, HOODS, COMO_CITIES } from './lib/data.js';
 import { nowInChicago, openingHours, effectiveWindows, rankBars, fmtWindow, fmtDows, fmtTime, hasDow, nextStart } from './lib/time.js';
 import { barJsonLd, listJsonLd, breadcrumbJsonLd } from './lib/schema.js';
-import { hoodIntro, statLine, CITY_BLURBS } from './lib/hoods.js';
+import { HOOD_BLURBS, CITY_BLURBS } from './lib/hoods.js';
+import { placeIndexable, placeFacts, placeTable, placeHeading, placeTitle, relatedPlaces, relatedNav, barsWord, concreteBar } from './lib/placepage.js';
 import { browseWindows, intentNav, PLACES } from './lib/discovery.js';
 import { parseQuery, byRelevance, searchStatus } from './lib/search.js';
 import {
@@ -160,17 +161,18 @@ export function filterBlock(s, path, now, bars, area = 'Twin Cities', env) {
   return { controls: filterControls(s, path, now, visible.length, area, env), empty, count: visible.length };
 }
 
-// A list of one bar repeats that bar's own page, so it stays out of the index
-// (still crawlable, still linked). Sitemap uses the same threshold.
-export const MIN_INDEXABLE_BARS = 2;
-
 /**
  * A bar page is offered to Google only when it is finished: open, at least one
  * concrete deal, and a current check. Other pages still work and are linked.
  */
 export const barIndexable = bar => !bar.closed
-  && (bar.hh || []).some(h => hasConcreteDeal(h.deals))
+  && concreteBar(bar)
   && (bar.check || dealCheck(bar)).state === 'current';
+// Meta description: the bar count, plus the first fact sentence when it fits.
+const placeDesc = (name, bars, facts) => {
+  const base = `${name} happy hours: ${barsWord(bars.length)} with times, deals and the date we last checked.`;
+  return facts[0] && base.length + facts[0].length < 200 ? `${base} ${facts[0]}` : base;
+};
 const sorted = (bars, state) => byRelevance(bars, parseQuery(state.q), barSearch);
 export const plural = n => `${n} bar${n === 1 ? '' : 's'}`;
 
@@ -238,38 +240,42 @@ ${hoodChips(choices, qs)}`,
   const now = nowInChicago();
   const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
   const comoCity = COMO_CITIES[params.hood];
-  const bars = (await allBarsWithHH(env.DB)).filter(b =>
-    b.neighborhood === params.hood && (!comoCity || b.city === comoCity));
+  const open = await allBarsWithHH(env.DB);
+  const bars = open.filter(b => b.neighborhood === params.hood && (!comoCity || b.city === comoCity));
   if (!bars.length && !comoCity) return null;
   const name = hoodName(params.hood);
   const citySlug = comoCity || bars[0].city;
   const city = cityName(citySlug);
   const guided = Object.hasOwn(PLACES, params.hood) && params.hood !== 'twin-cities';
-  // Places with need-based pages get practical links and examples, not a statistics sentence.
-  const intro = guided ? hoodIntro(params.hood, []) : hoodIntro(params.hood, bars);
+  const intro = HOOD_BLURBS[params.hood] || '';
+  const facts = placeFacts(bars);
+  const search = comoCity ? `${name}, ${city}` : name;
   const fb = filterBlock(state, `/${params.hood}`, now, bars, name, env);
   return html(layout({
-    title: `${name} happy hours — ${city} — 5PM MSP`,
-    desc: `Every happy hour we track in ${name}, ${city} — ${bars.length} bars with times, deals, and what's running right now.`,
+    title: placeTitle(search, bars.length),
+    desc: placeDesc(`${name}, ${city}`, bars, facts),
     path: `/${params.hood}`,
     ogImage: bars.length ? `/og/hood/${params.hood}.png` : '/og.png',
-    noindex: bars.length < MIN_INDEXABLE_BARS || !isDefault(state),
+    noindex: !placeIndexable(bars) || !isDefault(state),
     ...listMeta(state, `/${params.hood}`, name, now, fb.count),
     wide: true,
     body: `
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a> / <a ${keepAttrs('/' + citySlug, qs)}>${esc(city)}</a></p>
-<div class="hoodline"><h1>${esc(name)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
+<div class="hoodline"><h1>${esc(placeHeading(search, bars.length))}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
 ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
+<p class="intro facts">${esc(facts.join(' '))}</p>
+${placeTable(bars, qs)}
+${relatedNav(relatedPlaces(open, params.hood), qs)}
 ${guided ? intentNav(bars, params.hood) : ''}
 ${fb.controls}
-<div data-cards>${sorted(bars, state).map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
+<div id="all-bars" data-cards>${sorted(bars, state).map(b => barCard(b, now, { showHood: false, state, qs })).join('')}</div>
 ${fb.empty}
 ${dayLinks()}
 <p class="hint">missing a bar? <a href="/submit" style="color:var(--filament)">add it</a></p>`,
     jsonld: [
       listJsonLd({
         name: `${name}, ${city} happy hours`,
-        description: intro,
+        description: [intro, ...facts].filter(Boolean).join(' '),
         path: `/${params.hood}`,
         bars,
       }),
@@ -287,36 +293,39 @@ export async function cityPage({ env, params, url }) {
   if (!Object.hasOwn(CITIES, city)) return null;
   const now = nowInChicago();
   const state = parseFilters(url.searchParams, now), qs = filtersQuery(state);
-  const bars = (await allBarsWithHH(env.DB)).filter(b => b.city === city);
+  const open = await allBarsWithHH(env.DB);
+  const bars = open.filter(b => b.city === city);
   const hoods = (await hoodCounts(env.DB)).filter(h => h.city === city && h.slug !== city);
   if (!bars.length) return null;
-  const label = hoods.length ? cityName(city) : placeLabel(bars[0]);
+  const label = cityName(city);
   const fb = filterBlock(state, `/${city}`, now, bars, label, env);
   const guided = Object.hasOwn(PLACES, city) && city !== 'twin-cities';
-  const intro = guided ? [CITY_BLURBS[city], `${hoods.length} neighborhoods with happy hours on file; the links below skip straight to what you need.`].filter(Boolean).join(' ') : [
-    hoods.length ? `Happy hours across ${label}, spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.` : `Happy hours across ${label}.`,
-    statLine(bars),
-  ].filter(Boolean).join(' ');
+  const intro = guided ? [CITY_BLURBS[city], `${hoods.length} neighborhoods with happy hours on file; the links below skip straight to what you need.`].filter(Boolean).join(' ')
+    : hoods.length ? `Spread over ${hoods.length} neighborhood${hoods.length === 1 ? '' : 's'}.` : '';
+  const facts = placeFacts(bars);
   return html(layout({
-    title: `${label} happy hours — 5PM MSP`,
-    desc: `Happy hours across ${label} — ${bars.length} bars by time and deal, with live status on every listing.`,
+    title: placeTitle(label, bars.length),
+    desc: placeDesc(label, bars, facts),
     path: `/${city}`,
     ogImage: `/og/city/${city}.png`,
     wide: true,
-    noindex: bars.length < MIN_INDEXABLE_BARS || !isDefault(state),
+    noindex: !placeIndexable(bars) || !isDefault(state),
     ...listMeta(state, `/${city}`, label, now, fb.count),
     body: `
 <p class="crumb"><a ${keepAttrs('/', qs)}>home</a></p>
-<div class="hoodline"><h1>${esc(label)}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
-<p class="intro">${esc(intro)}</p>
+<div class="hoodline"><h1>${esc(placeHeading(label, bars.length))}</h1><em data-count aria-live="polite">${plural(fb.count)}</em><time data-clock>${clock(now)}</time></div>
+${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
+<p class="intro facts">${esc(facts.join(' '))}</p>
+${placeTable(bars, qs)}
+${relatedNav(relatedPlaces(open, city), qs)}
 ${guided ? intentNav(bars, city) : ''}
 ${hoods.length ? hoodChips(hoods, qs) : ''}
 ${fb.controls}
-<div data-cards>${sorted(bars, state).map(b => barCard(b, now, { state, qs })).join('')}</div>
+<div id="all-bars" data-cards>${sorted(bars, state).map(b => barCard(b, now, { state, qs })).join('')}</div>
 ${fb.empty}
 ${dayLinks()}`,
     jsonld: [
-      listJsonLd({ name: `${label} happy hours`, description: intro, path: `/${city}`, bars }),
+      listJsonLd({ name: `${label} happy hours`, description: [intro, ...facts].filter(Boolean).join(' '), path: `/${city}`, bars }),
       breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: label, path: `/${city}` }]),
     ],
   }));
