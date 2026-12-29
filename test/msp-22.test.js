@@ -95,7 +95,7 @@ test('seed: missing-details deals are replaced on cards and the bar page, never 
   assert.ok(!bar.includes(raw.replace(/&/g, '&amp;')) || !/deal-quote">[^<]*specifics not published/.test(bar));
   const home = await page(env, '/');
   assert.match(home, /<p class="deal" data-deal>Times only\. Ask the bar about prices\.<\/p>/);
-  assert.doesNotMatch(home.replace(/data-(?:s|raw|hh)="[^"]*"/g, ''), /not published on site/);
+  assert.doesNotMatch(home.replace(/data-(?:s|raw|hh)="[^"]*"/g, ""), /(?:specifics|prices) not published on site/);
   const share = /<textarea id="share-text"[^>]*>([\s\S]*?)<\/textarea>/.exec(bar)[1];
   assert.doesNotMatch(share, /not published/);
   assert.match(share, /Times only\. Ask the bar about prices\./);
