@@ -1,11 +1,15 @@
 # Deal checks
 
 A reviewer confirms every advertised day, time and deal for this location on
-the venue’s own site. Record the check date in Chicago and the exact menu or
-specials URL. The URL must use HTTP(S), match the website host (ignoring www)
-and have a recognizable menu, happy hour, specials, deals, events, drinks or
-food path. Off-site PDFs and opaque paths stay unverified. This is an editorial
-check. The Worker validates the fields and never fetches the page.
+the venue’s own site. Record the check date in Chicago and the exact URL of
+the page that states them, in `deal_source`. The URL must match the website
+host (ignoring www) and be either a page with a recognizable menu, happy hour,
+specials, deals, events, drinks or food path (HTTP or HTTPS), or the venue’s
+homepage: `https://host/` exactly, with no path, query string or fragment
+(MSP-26). Social and listing hosts, off-site PDFs and opaque paths stay
+unverified. The source is read only from `deal_source`; a venue whose
+`deal_source` is empty needs recheck whatever its `website` is. This is an
+editorial check. The Worker validates the fields and never fetches the page.
 
 `FRESH_DAYS` in `src/lib/verification.js` controls expiry. Day 90 counts, day
 91 needs recheck. The database flag records the claim. Only a current claim
@@ -17,7 +21,9 @@ venue off lists and suppresses open status on its archived page.
 
 Apply `migrations/0011_deal_source.sql` once after 0010, before using the new
 editor or seed SQL. It adds one nullable column. Leave existing dates and flags
-in place. Do not backfill from homepages or reseed to migrate. Snapshot D1
+in place. Do not backfill `deal_source` from `website` or reseed to migrate.
+The comment in 0011 ("a homepage alone is not deal evidence") predates MSP-26:
+a homepage now counts, but only when it is the recorded `deal_source`. Snapshot D1
 before ingest as described in [the playbook](ingest.md).
 
 Accepting a report keeps the submission in the existing re-verification queue
