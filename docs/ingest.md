@@ -56,7 +56,7 @@ stale it is.
    listicle). The `__NEXT_DATA__` blob from Step 1 often already has it.
 2. Look for happy hour on Menu / Specials / Happy Hour / Events / Deals pages.
 3. HH explicitly states days + times + deals on the official site → `verified: 1`,
-   set `last_verified` to today and `deal_source` to the exact official menu or specials URL covering every window.
+   set `last_verified` to today and `deal_source` to the exact official page that states every window: a menu or specials URL, or the venue's https homepage.
 4. HH found only on third-party sites (localfriend, thriftlist, totalhappyhour,
    visit-* guides) → `verified: 0`, note the source in `notes`.
 5. **No happy hour anywhere** → do NOT add. Append to `skiplist.json` with

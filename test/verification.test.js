@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dealCheck, todayChicago } from '../src/lib/verification.js';
+import { dealCheck, dealSource, todayChicago } from '../src/lib/verification.js';
+import { checkDetails, trustChip } from '../src/lib/html.js';
 import { barFromForm } from '../src/lib/adminform.js';
 import { barsFromRows } from '../scripts/export.js';
 import { emitSql } from '../scripts/seed.js';
@@ -30,7 +31,7 @@ test('missing, impossible, noncanonical and future dates never display as checks
 });
 
 test('reject missing evidence, partial windows, unsafe and unrelated links', () => {
-  for (const deal_source of [null, bar.website, 'https://tap.example/contact', '/menu', 'javascript:alert(1)',
+  for (const deal_source of [null, 'https://tap.example/contact', '/menu', 'javascript:alert(1)',
     'https://tap.example.evil.org/menu', 'https://user@tap.example/hh', 'https://tap.example/#hh']) {
     assert.equal(check({ deal_source }).source, null);
     assert.equal(check({ deal_source }).state, 'recheck');
@@ -80,4 +81,51 @@ test('to-close (-1) windows stay verifiable and one bad hours row keeps the rest
   const [b] = await allBarsWithHH(db);
   assert.equal(b.hours.length, 1);
   assert.equal(b.check.state, 'current');
+});
+
+test('MSP-26: the https homepage of the bar\'s own host is a deal source', () => {
+  const src = (website, deal_source) => dealSource({ website, deal_source });
+  const home = 'https://example-bar.com/';
+  assert.equal(src('https://example-bar.com', home), home);
+  assert.equal(src('https://example-bar.com', 'https://example-bar.com'), home);
+  assert.equal(src('https://example-bar.com/', 'https://www.example-bar.com'), 'https://www.example-bar.com/');
+  assert.equal(src('https://www.example-bar.com/happy-hour', 'HTTPS://Example-Bar.com'), home);
+  assert.equal(src('http://example-bar.com', home), home);
+  for (const refused of ['https://example-bar.com/?page=hh', 'https://example-bar.com/?', 'https://example-bar.com?x=1',
+    'https://example-bar.com/#hours', 'https://other-bar.com/', 'https://example-bar.com.evil.org/',
+    'http://example-bar.com/', 'https://example-bar.com/about', 'https://example-bar.com/index.html',
+    'https://example-bar.com//', 'https://example-bar.com:8443/']) {
+    assert.equal(src('https://example-bar.com', refused), null, refused);
+  }
+  for (const social of ['https://www.facebook.com/', 'https://instagram.com/', 'https://linktr.ee/']) {
+    assert.equal(src(social, social), null, social);
+    assert.equal(src('https://example-bar.com', social), null, social);
+  }
+  // Other paths still need a path word.
+  assert.equal(src('https://example-bar.com', 'https://example-bar.com/specials?day=mon'), 'https://example-bar.com/specials?day=mon');
+});
+
+test('MSP-26: only deal_source is read; website alone never makes a bar current', () => {
+  const home = { website: 'https://tap.example', last_verified: '2026-12-20' };
+  const checked = check({ ...home, deal_source: 'https://tap.example/' });
+  assert.deepEqual(checked, { state: 'current', date: '2026-12-20', source: 'https://tap.example/', menu: null });
+  for (const deal_source of [null, undefined, '']) {
+    assert.deepEqual(check({ ...home, deal_source }), { state: 'recheck', date: '2026-12-20', source: null, menu: null });
+  }
+  // A homepage source still needs the rest: flag, fresh date, complete windows.
+  for (const fields of [{ verified: 0 }, { last_verified: '2026-09-22' }, { hh: [] }, { closed: 1 }]) {
+    assert.equal(check({ ...home, deal_source: 'https://tap.example/', ...fields }).state, 'recheck');
+  }
+});
+
+test('MSP-26: a homepage source shows and links like a menu page', () => {
+  const view = deal_source => {
+    const b = { ...bar, last_verified: '2026-12-20', deal_source };
+    b.check = dealCheck(b, '2026-12-22');
+    return trustChip(b) + checkDetails(b);
+  };
+  const menu = view('https://tap.example/menu'), home = view('https://tap.example/');
+  assert.match(home, /<a href="https:\/\/tap\.example\/" target="_blank" rel="noopener noreferrer">Deal source ↗<\/a>/);
+  assert.equal(home, menu.replace('https://tap.example/menu', 'https://tap.example/'));
+  assert.doesNotMatch(view(null), /<a /);
 });

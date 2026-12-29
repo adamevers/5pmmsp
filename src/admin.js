@@ -347,7 +347,7 @@ ${bar.check ? `<p>${checkLabel[bar.check.state]}</p>` : ''}
 <p><label class="inline"><input type="checkbox" name="verified">I checked all listed deals and windows on the venue’s site</label></p>
 <p><label class="inline"><input type="checkbox" name="closed"${bar.closed ? ' checked' : ''}>Permanently closed (drops it from every list; page stays up)</label></p>
 <label>Closed note (one line, e.g. "Closed September 2025.")</label><input name="closed_note" value="${esc(bar.closed_note || '')}">
-<label>Venue deal or menu URL (same host as website)</label><input type="url" name="deal_source" value="${esc(bar.deal_source || '')}">
+<label>Venue page that states the deal: menu, specials or homepage (same host as website)</label><input type="url" name="deal_source" value="${esc(bar.deal_source || '')}">
 <label>Deal checked on (required for a new check)</label><input type="date" name="last_verified" value="${esc(bar.last_verified || '')}">
 <p>Existing checks stay on file. Changing deals without confirming them removes verification.</p>
 <label class="inline"><input type="checkbox" name="revoke">Mark for recheck</label>
