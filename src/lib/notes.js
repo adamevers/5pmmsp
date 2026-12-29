@@ -13,16 +13,8 @@ export const WORKING_NOTE = new RegExp([
 // Periods that do not end a sentence ("St. Paul", "Est. 2007").
 const SENTENCE = /(?<!\b(?:St|Est|Ave|Blvd|Mt|Ft|Dr|Rd|No|Jr|Sr)\.)(?<=[.!?])\s+/;
 
-/** The sentences/clauses of a note, in order. */
-export const noteParts = note => String(note || '').split(SENTENCE)
-  .flatMap(sentence => sentence.replace(/[.!?]+$/, '').split(/;\s+/))
-  .map(part => part.trim()).filter(Boolean);
+/** The sentences of a note, in order. */
+export const noteSentences = note => String(note || '').split(SENTENCE).map(s => s.trim()).filter(Boolean);
 
-/** The note as visitors see it: working-note clauses dropped, '' if nothing useful is left. */
-export function publicNote(note) {
-  const kept = String(note || '').split(SENTENCE).map(sentence => sentence.trim()).filter(Boolean)
-    .map(sentence => sentence.replace(/[.!?]+$/, '').split(/;\s+/).filter(part => !WORKING_NOTE.test(part)).join('; '))
-    .filter(Boolean)
-    .map(text => `${text[0].toUpperCase()}${text.slice(1)}.`);
-  return kept.join(' ');
-}
+/** The note as visitors see it: working-note sentences dropped, '' if nothing useful is left. */
+export const publicNote = note => noteSentences(note).filter(s => !WORKING_NOTE.test(s)).join(' ');
