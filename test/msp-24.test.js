@@ -65,3 +65,10 @@ test('/bot copy: the issue wording, no em dash, no contact details, no new scrip
   assert.deepEqual(scripts(html), scripts(await (await get(buildEnv(), '/privacy')).text()));
   assert.doesNotMatch(html, /app\.js/);
 });
+
+test('the two lines on the page stop the in-repo fetcher', async () => {
+  const { robotsAllows } = await import('../src/lib/venuefetch.js');
+  const lines = /<pre><code>([^<]*)<\/code><\/pre>/.exec(await (await get(buildEnv(), '/bot')).text())[1];
+  assert.equal(robotsAllows(lines, '/'), false);
+  assert.equal(robotsAllows(lines, '/happy-hour'), false);
+});
