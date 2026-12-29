@@ -410,11 +410,18 @@ footer{margin-top:36px;border-top:1px solid #24334F;padding-top:20px}
 
 /* ── prose pages (privacy) ── */
 .prose{font:400 15px/1.7 Archivo;color:var(--enamel)}
-.prose h3{font:800 20px/1.2 "Big Shoulders Display";letter-spacing:.04em;text-transform:uppercase;
+.prose h2,.prose h3{font:800 20px/1.2 "Big Shoulders Display";letter-spacing:.04em;text-transform:uppercase;
       color:var(--filament);margin:26px 0 8px}
 .prose p{margin:10px 0}
 .prose a{color:var(--filament)}
 .prose b{color:var(--filament)}
+.prose ul{margin:10px 0;padding-left:20px}
+.prose li{margin:6px 0}
+.prose code{font:500 14px/1.6 "IBM Plex Mono";color:var(--filament)}
+/* One tap or long-press picks up the whole block on a phone. */
+.prose pre{background:var(--night-2);border-radius:8px;padding:14px 16px;margin:12px 0;overflow-x:auto;
+      -webkit-user-select:all;user-select:all}
+.prose pre code{color:var(--enamel)}
 
 /* ── empty state ── */
 .empty{background:var(--night-2);border-radius:10px;padding:18px;font:400 14px/1.6 Archivo;color:var(--enamel);

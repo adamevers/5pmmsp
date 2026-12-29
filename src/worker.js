@@ -1,5 +1,5 @@
 import { createRouter } from './lib/router.js';
-import { home, hoodPage, cityPage, barPage, submitPage, neighborhoodsPage, privacyPage, dayPage, lateNightPage, notFound } from './pages.js';
+import { home, hoodPage, cityPage, barPage, submitPage, neighborhoodsPage, privacyPage, botPage, dayPage, lateNightPage, notFound } from './pages.js';
 import { barsJson, favCount } from './api.js';
 import { submitBar, reportBar, subscribe } from './forms.js';
 import { digestPage, digestSignup, manageGet, managePost, confirmGet, confirmPost } from './digest.js';
@@ -25,6 +25,7 @@ router.post('/digest/confirm/:token', confirmPost);
 router.get('/digest/:token', manageGet);
 router.post('/digest/:token', managePost);
 router.get('/privacy', privacyPage);
+router.get('/bot', botPage);
 router.get('/sitemap.xml', sitemap);
 router.get('/robots.txt', robots);
 router.get('/api/bars.json', barsJson);

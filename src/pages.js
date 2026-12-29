@@ -568,6 +568,48 @@ Cloudflare, so requests pass through their infrastructure like any website.</p>
 <h3>Questions?</h3>
 <p>Spot something that doesn't match what's written here? <a href="/submit">Tell
 us</a>. We'd genuinely want to know.</p>
+<p>How we check listings: <a href="/bot">about our checker</a>.</p>
+</div>`,
+  }));
+}
+
+// For a bar owner or web host who finds the checker in their logs. Wording is fixed by MSP-24.
+export function botPage() {
+  return html(layout({
+    title: 'About our checker | 5PM MSP',
+    desc: 'How the 5PM MSP listing checker reads bar websites, and how to stop it.',
+    path: '/bot',
+    includeAppJs: false,
+    noindex: true,
+    body: `
+<p class="crumb"><a href="/">home</a></p>
+<div class="rail-label"><h1>About our checker</h1></div>
+<div class="prose">
+<h2>What it is</h2>
+<p>5PM MSP is a free guide to happy hours in Minneapolis, St. Paul and nearby
+cities. To keep it accurate, a small program reads the website of each bar we
+list and compares the happy hour days, times and deals with what our listing
+says. In your logs it appears as <code>5pmmsp-recheck</code>.</p>
+
+<h2>How it behaves</h2>
+<ul>
+<li>It reads only the bar's own website, and only public pages.</li>
+<li>It follows your robots.txt.</li>
+<li>It reads at most five pages on a visit, one at a time, about a second apart.</li>
+<li>It comes back about every two weeks.</li>
+<li>It does not run scripts, fill in forms, log in, or collect anything about your visitors.</li>
+<li>If your site tells it to stop or slow down, it stops for the day.</li>
+</ul>
+
+<h2>How to stop it</h2>
+<p>Add these two lines to your robots.txt and it will not read your site again:</p>
+<pre><code>User-agent: 5pmmsp-recheck
+Disallow: /</code></pre>
+<p>Your listing stays up, marked as not recently checked.</p>
+
+<h2>If your listing is wrong</h2>
+<p>Open your bar's page on 5PM MSP and tap the flag to report a change. We
+review every report before we touch a listing.</p>
 </div>`,
   }));
 }
