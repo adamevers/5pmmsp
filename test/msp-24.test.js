@@ -36,12 +36,13 @@ test('/bot shows the two robots.txt lines exactly, in one code block', async () 
   assert.match(css, /\.prose pre\{[^}]*overflow-x:auto/);
 });
 
-test('the privacy page ends with the link to /bot', async () => {
+test('the privacy page links to /bot near its end', async () => {
   const html = await (await get(buildEnv(), '/privacy')).text();
-  assert.match(html, /<p>How we check listings: <a href="\/bot">about our checker<\/a>\.<\/p>\s*<\/div>\s*<\/main>/);
+  // MSP-25 added one contact line after it.
+  assert.match(html, /<p>How we check listings: <a href="\/bot">about our checker<\/a>\.<\/p>\s*<p>[^\n]*<\/p>\s*<\/div>\s*<\/main>/);
 });
 
-test('/bot copy: the issue wording, no em dash, no contact details, no new scripts', async () => {
+test('/bot copy: the issue wording, no em dash, no new scripts', async () => {
   const html = await (await get(buildEnv(), '/bot')).text();
   const body = main(html), words = text(body);
   for (const s of [
@@ -59,7 +60,8 @@ test('/bot copy: the issue wording, no em dash, no contact details, no new scrip
     "Open your bar's page on 5PM MSP and tap the flag to report a change. We review every report before we touch a listing.",
   ]) assert.ok(words.includes(s), s);
   assert.doesNotMatch(body + /<title>[^]*?<meta name="description"[^>]*>/.exec(html)[0], /[—–]/);
-  assert.doesNotMatch(body, /@|mailto:|<script|<img|<iframe|https?:\/\//);
+  // The only contact detail is the MSP-25 address.
+  assert.doesNotMatch(body.replaceAll('hi@5pmmsp.com', ''), /@|<script|<img|<iframe|https?:\/\//);
   // Same scripts as the privacy page: the shared counter only, no app.js.
   const scripts = h => [...h.matchAll(/<script[^>]*src="([^"]*)"/g)].map(m => m[1]);
   assert.deepEqual(scripts(html), scripts(await (await get(buildEnv(), '/privacy')).text()));
