@@ -91,7 +91,7 @@ test('seed: missing-details deals are replaced on cards and the bar page, never 
   const env = buildEnv(rows);
   const slug = missing[0].slug, raw = missing[0].hh[0].deals;
   const bar = await page(env, `/bar/${slug}`);
-  assert.match(bar, new RegExp(`“${MISSING_DEAL_TEXT.replaceAll('.', '\\.')}”`));
+  assert.match(bar, /deal-quote">[^<]*· Times only\. Ask the bar about prices\.<\/p>/);
   assert.ok(!bar.includes(raw.replace(/&/g, '&amp;')) || !/deal-quote">[^<]*specifics not published/.test(bar));
   const home = await page(env, '/');
   assert.match(home, /<p class="deal" data-deal>Times only\. Ask the bar about prices\.<\/p>/);

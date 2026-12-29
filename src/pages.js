@@ -1,5 +1,5 @@
 import { webUrl, dealCheck } from './lib/verification.js';
-import { dealDisplay, hasConcreteDeal } from '../public/deals.js';
+import { dealDisplay, dealMissing, hasConcreteDeal, MISSING_DEAL_TEXT } from '../public/deals.js';
 import { publicNote } from './lib/notes.js';
 // SSR pages: home, neighborhood, city, bar detail, submit, map, 404.
 import { layout, barCard, schedule, esc, cityName, icon, trustChip, attrChips, favBtn, withUtm, priceMarks, barFlags, fmtDate, keepAttrs, barMatches, barSearch, checkDetails, checkLabel, directionsQuery, fitTitle } from './lib/html.js';
@@ -619,7 +619,7 @@ export async function barPage({ env, params, url, ctx }) {
 
   // The actual deals as quote lines under the panel.
   const dealQuotes = shown.filter(h => h.deals)
-    .map(h => `<p class="deal-quote">${fmtDows(h.dow_mask)} ${fmtWindow(h)} · “${esc(dealDisplay(h.deals))}”</p>`).join('');
+    .map(h => `<p class="deal-quote">${fmtDows(h.dow_mask)} ${fmtWindow(h)} · ${dealMissing(h.deals) ? esc(MISSING_DEAL_TEXT) : `“${esc(h.deals)}”`}</p>`).join('');
   const dealLine = dealDisplay(shown[0]?.deals);
   // Share text only: swap unambiguous food/drink words for emojis — texts read
   // tighter and iMessage previews cut off later. The page keeps the real words.
