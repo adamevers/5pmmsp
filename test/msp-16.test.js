@@ -149,8 +149,8 @@ test('Minneapolis and North Loop pages lead with practical guidance, not a stati
     assert.match(html, /class="finds"/);
     assert.match(html, new RegExp(`href="${path}/(saturday|food|under-5|after-6pm)"`));
   }
-  // Other places keep their existing stat line.
-  assert.match((await text('/nordeast')).html, /We track \d+ happy hour/);
+  // Every place page opens with facts from its listings (MSP-23), not the old count sentence.
+  assert.doesNotMatch((await text('/nordeast')).html, /We track \d+ happy hour/);
 });
 
 test('guidance sections state criteria, ordering and restrictions; no "best" claim in titles', async () => {

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { buildEnv, get } from '../scripts/crawl.js';
 import { publicNote, noteSentences, WORKING_NOTE } from '../src/lib/notes.js';
 import { dealMissing, dealDisplay, hasConcreteDeal, MISSING_DEAL_TEXT } from '../public/deals.js';
-import { barIndexable, MIN_INDEXABLE_BARS } from '../src/pages.js';
+import { barIndexable } from '../src/pages.js';
 import { allBarsWithHH, barBySlug } from '../src/lib/data.js';
 import { todayChicago } from '../src/lib/verification.js';
 
@@ -157,6 +157,5 @@ test('sitemap: bar URLs are exactly the ready bars; city, hood and day rules are
   assert.ok(nonBar(before).split('\n').every(l => kept.has(l)));
   const extra = nonBar(after).split('\n').filter(l => !nonBar(before).includes(l));
   assert.ok(extra.every(l => /\/under-5</.test(l)), extra.join());
-  assert.ok(MIN_INDEXABLE_BARS >= 2);
   assert.equal((await allBarsWithHH(env.DB)).filter(barIndexable).length, 3);
 });

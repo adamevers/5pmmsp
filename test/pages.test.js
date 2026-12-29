@@ -139,7 +139,8 @@ test('hood page renders the hand-written blurb and list schema', async () => {
   const { status, html } = await body('/nordeast');
   assert.equal(status, 200);
   assert.match(html, /Northeast Minneapolis wears its old Polish/);
-  assert.match(html, /We track 1 happy hour here/);
+  assert.match(html, /Nordeast happy hour: times and deals at 1 bar/);
+  assert.match(html, /Happy hours here start as early as 3 PM and run as late as 6 PM at Grain Belt Tap\./);
   assert.match(html, /"@type":"CollectionPage"/);
   assert.match(html, /"@type":"BreadcrumbList"/);
 });
@@ -147,7 +148,7 @@ test('hood page renders the hand-written blurb and list schema', async () => {
 test('city page still resolves and carries intro copy', async () => {
   const { status, html } = await body('/minneapolis');
   assert.equal(status, 200);
-  assert.match(html, /Happy hours across Minneapolis/);
+  assert.match(html, /<h1>Minneapolis happy hour: times and deals at 1 bar<\/h1>/);
   assert.match(html, /Grain Belt Tap/);
 });
 
@@ -355,7 +356,7 @@ test('legacy Como chooser, scoped pages, links, metadata and sharing agree', asy
     assert.equal(xml.split(`<loc>${url}</loc>`).length, 1);
     const hood = await render(path);
     assert.match(hood, /<meta name="robots" content="noindex,follow">/);
-    assert.ok(hood.includes(`<title>Como happy hours — ${city}`));
+    assert.ok(hood.includes(`<title>Como, ${city} happy hour: times and deals at 1 bar`));
     assert.ok(hood.includes(`canonical" href="${url}"`));
     assert.ok(hood.includes(`og:url" content="${url}"`));
     assert.ok(hood.includes(`/og/hood${path}.png`));
@@ -367,14 +368,29 @@ test('legacy Como chooser, scoped pages, links, metadata and sharing agree', asy
   }
 });
 
-test('list pages with two or more bars are indexable and listed once in the sitemap', async () => {
-  const more = [...BARS.slice(0, 2), ...BARS.slice(0, 2).map((b, i) => ({ ...b, id: 10 + i, slug: b.slug + '-2', name: b.name + ' 2' }))]
-    .map(b => ({ ...b, neighborhood: 'como' }));
-  const render = renderWith(more);
+test('list pages with three or more bars that state a deal are indexable and listed once in the sitemap', async () => {
+  const bars = ['a', 'b', 'c'].flatMap((x, i) => ['minneapolis', 'st-paul'].map((city, j) => ({
+    ...BARS[j], id: 10 * (i + 1) + j, slug: `${x}-${city}`, name: `${x} ${city}`, neighborhood: 'como',
+  })));
+  const hhs = bars.map(b => ({ id: b.id, bar_id: b.id, dow_mask: 31, start_min: 900, end_min: 1080, deals: '$3 drafts' }));
+  const render = async (path, rows = bars, hh = hhs) => {
+    const res = await worker.fetch(new Request('https://5pmmsp.com' + path), { ...env, DB: fakeDB(rows, hh) }, {});
+    assert.equal(res.status, 200, path);
+    return res.text();
+  };
   const xml = await render('/sitemap.xml');
   for (const path of ['/como-minneapolis', '/como-st-paul', '/minneapolis', '/st-paul']) {
     assert.equal(xml.split(`<loc>https://5pmmsp.com${path}</loc>`).length, 2, path);
     assert.doesNotMatch(await render(path), /name="robots"/, path);
+  }
+  // Two bars with a deal, or three bars with only vague deals: noindex and out of the sitemap.
+  const two = bars.filter(b => !b.slug.startsWith('c-'));
+  const xml2 = await render('/sitemap.xml', two, hhs);
+  const vague = hhs.map(h => ({ ...h, deals: 'Happy hour pricing' }));
+  const xml3 = await render('/sitemap.xml', bars, vague);
+  for (const [x, rows, hh] of [[xml2, two, hhs], [xml3, bars, vague]]) {
+    assert.doesNotMatch(x, /<loc>https:\/\/5pmmsp.com\/(como-minneapolis|st-paul)<\/loc>/);
+    assert.match(await render('/como-minneapolis', rows, hh), /<meta name="robots" content="noindex,follow">/);
   }
 });
 
