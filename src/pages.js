@@ -18,6 +18,10 @@ import { listPreview, listShareUrl, barShareMoment, barShareQuery, barShareFeatu
 import { OFFER_KINDS, OFFER_LABELS, DEAL_LIMITS, DEAL_LABELS } from './lib/offers.js';
 
 import { claimsOpen } from './lib/claims.js';
+
+// The one contact address (MSP-25). Change it here, not in the copy.
+export const CONTACT_EMAIL = 'hi@5pmmsp.com';
+const contactLink = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
 import { digestOpen } from './lib/digest.js';
 import { suggestionsOn } from './lib/suggest.js';
 export const html = body => new Response(body, {
@@ -569,11 +573,12 @@ Cloudflare, so requests pass through their infrastructure like any website.</p>
 <p>Spot something that doesn't match what's written here? <a href="/submit">Tell
 us</a>. We'd genuinely want to know.</p>
 <p>How we check listings: <a href="/bot">about our checker</a>.</p>
+<p>Questions: ${contactLink}</p>
 </div>`,
   }));
 }
 
-// For a bar owner or web host who finds the checker in their logs. Wording is fixed by MSP-24.
+// For a bar owner or web host who finds the checker in their logs. Wording is fixed by MSP-24 and MSP-25.
 export function botPage() {
   return html(layout({
     title: 'About our checker | 5PM MSP',
@@ -606,10 +611,11 @@ says. In your logs it appears as <code>5pmmsp-recheck</code>.</p>
 <pre><code>User-agent: 5pmmsp-recheck
 Disallow: /</code></pre>
 <p>Your listing stays up, marked as not recently checked.</p>
+<p>Or write to ${contactLink} and we will stop reading your site.</p>
 
 <h2>If your listing is wrong</h2>
 <p>Open your bar's page on 5PM MSP and tap the flag to report a change. We
-review every report before we touch a listing.</p>
+review every report before we touch a listing. You can also write to ${contactLink}.</p>
 </div>`,
   }));
 }
