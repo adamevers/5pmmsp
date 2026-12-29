@@ -1,0 +1,113 @@
+### /minneapolis
+title: Minneapolis happy hour: times and deals at 82 bars — 5PM MSP
+h1: Minneapolis happy hour: times and deals at 82 bars
+robots: index,follow
+text: Happy hours here start as early as 8 AM at Longfellow Grill and Otter's Saloon and run as late as 2 AM at Centro. The lowest price listed is $1 (“$1 wings”) at Puttshack Minneapolis, last checked August 18 2026, needs a recheck. On the weekend: Aster Cafe (Sunday), Bina's Bar (Sunday), Blarney Pub & Grill (Saturday and Sunday) and 40 more. 38 of 82 bars have patios.
+nearby: Nearby St Louis Park 5 bars Columbia Heights 1 bar Golden Valley 2 bars Roseville 6 bars
+rows (12, see all 82):
+  Beckett's | Mon–Fri | 2–6 PM | $6 off cocktail buckets, $6 burgers, $6 big beers | August 18 2026 · recheck
+  Bina's Bar | Mon, Tue, Wed, Thu, Fri, Sun | 3–6 PM | $5 chips & dip, fries, or pickle fries | August 18 2026 · recheck
+  Como Tap | every day | 9 PM–12 AM | "Tappy Hour" — $3.50 Hamm's | August 18 2026 · recheck
+  Kim's | Mon, Tue, Wed, Thu, Sun | 4–5:30 PM | $8 classic cocktails, $8 wine, $4 tap beers, $9 snacks… | August 18 2026 · recheck
+  Lake & Irving | Mon–Thu | 4–6 PM | Bar bites, petite signature cocktails, $2 off wine by… | August 18 2026 · recheck
+  Otter's Saloon | Mon, Tue, Wed, Thu, Sun | 8 AM–6 PM +1 more | $4 rail drinks and domestic beers | August 18 2026 · recheck
+  Puttshack Minneapolis | Fri | 3–6 PM +1 more | $1 wings, $3 draft beer | August 18 2026 · recheck
+  The Cabana Club | Mon, Tue, Wed, Thu, Sun | 4–6 PM | Happy hour cocktails and select menu items | August 18 2026 · recheck
+  The Corner Bar | Mon–Fri | 3–6 PM | $1.50 off all tap beer, wine, rail drinks and… | August 18 2026 · recheck
+  The Howe Daily Kitchen & Bar | Mon, Wed, Thu, Fri | 3–6 PM +2 more | $4 select domestic taps, $5 rail cocktails, $1 off… | August 18 2026 · recheck
+  The Lowbrow | Sun | 4 PM–12 AM | Half-price bottles from 4 PM to close | August 18 2026 · recheck
+  The Saloon | every day | 12–7 PM | $4 rail drinks and domestic beers, $5 Absolut flavored… | August 18 2026 · recheck
+### /st-paul
+title: St Paul happy hour: times and deals at 38 bars — 5PM MSP
+h1: St Paul happy hour: times and deals at 38 bars
+robots: index,follow
+text: Happy hours here start as early as 11 AM at Half Time Rec and run as late as 2 AM at Groveland Tap and Tom Reid's Hockey City Pub. The lowest price listed is $1.75 (“$1.75 tacos (dine-in)”) at Sweeney's Saloon, last checked August 18 2026, needs a recheck. On the weekend: 1881 Eating House (Saturday), Alary's Bar (Saturday and Sunday), Bar + Cart (Saturday and Sunday) and 14 more. 19 of 38 bars have patios.
+nearby: Nearby West St Paul 3 bars Mendota Heights 1 bar South St Paul 1 bar Roseville 6 bars
+rows (12, see all 38):
+  El Burrito Mercado | Tue–Thu | 3–6 PM | $1 off draft beer, $5 classic margarita, $6 michelada… | August 18 2026 · recheck
+  French Meadow (Grand Ave) | Mon–Fri | 3–5 PM | $2 off cocktails and draft beer, discounted appetizers | August 18 2026 · recheck
+  JG Social | Tue–Fri | 2–6 PM | $5 Tito's, $6 sauvignon blanc, $4 Coors Light, $8… | August 18 2026 · recheck
+  Sweeney's Saloon | every day | 3–6 PM | $1.75 tacos (dine-in), $5.25 Summit taps | August 18 2026 · recheck
+  Bar + Cart | every day | 9 PM–1 AM +1 more | Late night: 1/2 off entire spirits list, 9 PM–close | July 14 2026 · recheck
+  Gabe's By The Park | Mon–Fri | 2–6 PM +2 more | $1.50 off rails, $1 off taps & domestics, $4.50 house… | July 14 2026 · recheck
+  Los Ocampo Restaurant & Bar (Frogtown) | Mon, Tue, Wed, Thu, Fri, Sun | 2–6 PM +1 more | 2-for-1 rails, drafts & margaritas | July 14 2026 · recheck
+  Skinner's Pub & Eatery | Mon–Fri | 3–6 PM | $3.50 rails, $3.50 domestic pints & bottles, $4.50… | July 14 2026 · recheck
+  Smorgie's Bar | every day | 3–5 PM | 2-for-1 rail liquor, house wine & all tap beer | July 14 2026 · recheck
+  The Dubliner Pub | every day | 4–7 PM | $4.50 Summits, $20 beer buckets during matches (full… | July 14 2026 · recheck
+  Tiffany Sports Lounge | Mon–Fri | 2–6 PM | $4 rails & domestic bottles, $4 Coors drafts, $5… | July 14 2026 · recheck
+  Tongue in Cheek | every day | 4–6 PM | Mini cocktails (~$2), Pacifico, chelada, sangria | July 14 2026 · recheck
+### /edina
+title: Edina happy hour: times and deals at 4 bars — 5PM MSP
+h1: Edina happy hour: times and deals at 4 bars
+robots: noindex,follow
+text: Happy hours here start as early as 10 AM at CōV Edina and run as late as 12 AM at Tavern on France (The Tavern Grill). The lowest price listed is $4 at Tavern23, last checked August 19 2026, needs a recheck. On the weekend: CōV Edina (Saturday), Starling (Saturday and Sunday), Tavern on France (The Tavern Grill) (Saturday and Sunday). 3 of 4 bars have patios.
+nearby: Nearby Richfield 3 bars Bloomington 5 bars St Louis Park 5 bars Hopkins 4 bars
+rows (4):
+  Tavern on France (The Tavern Grill) | every day | 2–5 PM +1 more | 7 days/wk 2-5pm & 9pm-close: $4 off all appetizers, $2… | August 19 2026 · recheck
+  Tavern23 | Mon–Fri | 3–6 PM | Mon-Fri 3-6pm (bar, lounge & patio): $4 cans… | August 19 2026 · recheck
+  CōV Edina | Sat | 10 AM–4 PM +1 more | Saturday day HH menu, dine-in bar only | July 14 2026 · recheck
+  Starling | every day | 2–6 PM | Times only. Ask the bar about prices. | July 14 2026 · recheck
+### /north-loop
+title: North Loop happy hour: times and deals at 14 bars — 5PM MSP
+h1: North Loop happy hour: times and deals at 14 bars
+robots: index,follow
+text: Happy hours here start as early as 12 PM at Modist Brewing and run as late as 11 PM at Bricksworth Beer Co. The lowest price listed is $1 (“$1 wings”) at Puttshack Minneapolis, last checked August 18 2026, needs a recheck. On the weekend: Bricksworth Beer Co. (Saturday), Butcher & the Boar (Saturday and Sunday), Modist Brewing (Sunday) and 4 more. 5 of 14 bars have patios.
+nearby: Nearby Downtown 11 bars Loring Park 2 bars Marcy-Holmes 5 bars Nordeast 16 bars
+rows (12, see all 14):
+  Puttshack Minneapolis | Fri | 3–6 PM +1 more | $1 wings, $3 draft beer | August 18 2026 · recheck
+  Butcher & the Boar | every day | 4–6 PM | $7 Butcher burger/brat/fries/wine/cocktail | July 14 2026 · recheck
+  JUN Kitchen & Bar | Mon–Fri | 4:30–6 PM | $7 rails, $12–13 cocktails, $7–9 taps, $8–11 wines | July 14 2026 · recheck
+  Modist Brewing | Sun | 12–8 PM +1 more | Sunday all-day HH: $5 Dreamyard, $4 Supra Deluxe | July 14 2026 · recheck
+  Smack Shack | Mon–Fri | 2–6 PM | $6 taps, house wine & rails | July 13 2026 · recheck
+  The Freehouse | every day | 2–6 PM | $6 taps, $8 rails & wine, $9 featured cocktails | July 13 2026 · recheck
+  The Loop Minneapolis | every day | 4–7 PM | $2 off wines, rails, taps & cocktails | July 13 2026 · recheck
+  Monte Carlo | Mon–Fri | 3–6 PM | Classic cocktails + wings specials | Not checked yet
+  Ono Hawaiian Plates (North Loop) | every day | 3–6 PM | Food and drink specials, ordered from the bar | December 20 2026 · recheck
+  Bricksworth Beer Co. | Mon–Thu | 2–6 PM +1 more | Times only. Ask the bar about prices. | July 14 2026 · recheck
+  Barcelona Wine Bar | Mon–Thu | 4–6 PM | HH pricing on wines, tapas & cocktails | Not checked yet
+  Cuzzy's | Mon–Fri | 3–6 PM | Cheap taps + rail drinks | Not checked yet
+### /nordeast
+title: Nordeast happy hour: times and deals at 16 bars — 5PM MSP
+h1: Nordeast happy hour: times and deals at 16 bars
+robots: index,follow
+text: Happy hours here start as early as 12 PM at Mayslack's and run as late as 1 AM at Vegas Lounge. The lowest price listed is $2 (“$2 oysters”) at Earl Giles, not checked yet. On the weekend: Aster Cafe (Sunday), Bina's Bar (Sunday), Elsie's Restaurant, Bar & Bowling (Sunday) and 3 more. 9 of 16 bars have patios.
+nearby: Nearby Marcy-Holmes 5 bars North Loop 14 bars Dinkytown 2 bars Como 1 bar
+rows (12, see all 16):
+  Bina's Bar | Mon, Tue, Wed, Thu, Fri, Sun | 3–6 PM | $5 chips & dip, fries, or pickle fries | August 18 2026 · recheck
+  Stanley's NE Bar Room | Mon–Fri | 3–6 PM | $1 off taps, $5 rails, $7 margaritas/mules/wine | July 14 2026 · recheck
+  331 Club | Mon–Fri | 3–6 PM | $4 Fair State & Pryes pints | July 13 2026 · recheck
+  Aster Cafe | Tue, Wed, Thu, Sun | 4–6 PM | $5 draft beer, $7 sangria, $9 house wine, $9 sliders | July 13 2026 · recheck
+  Dusty's Bar | Mon–Fri | 2–6 PM | $1 off all beer and alcohol | July 13 2026 · recheck
+  Mayslack's | Sat | 12–5 PM +1 more | $4.00 taps & rails | July 13 2026 · recheck
+  Twin Cities 400 Tavern | Mon–Fri | 3–6 PM | $2 off taps, $5 wells, $4 house wine, $2 off appetizers | July 13 2026 · recheck
+  Earl Giles | Mon–Thu | 3–6 PM | $2 off all cocktails, $2 oysters | Not checked yet
+  Grumpy's Northeast | every day | 3–6 PM | $1 off taps & rails, patio out back | Not checked yet
+  Hai Hai | Tue–Fri | 4–6 PM | $8 select cocktails, $5 beer & wine, food specials | Not checked yet
+  Tony Jaros' River Garden | Mon–Fri | 3–6 PM | Greenie pitchers cheap, domestic taps discounted | Not checked yet
+  Vegas Lounge | Mon–Fri | 4:30–6:30 PM +1 more | 2-for-1 drink specials | Not checked yet
+### /downtown
+title: Downtown happy hour: times and deals at 11 bars — 5PM MSP
+h1: Downtown happy hour: times and deals at 11 bars
+robots: index,follow
+text: Happy hours here start as early as 11 AM at Day Block Brewing and run as late as 1 AM at Barrio Tequila Bar. The lowest price listed is $3 (“$3 shooters Fri-Sat”) at Lyon's Pub, last checked July 13 2026, needs a recheck. On the weekend: CRAVE (Downtown) (Sunday), Day Block Brewing (Sunday), Lyon's Pub (Saturday and Sunday) and 2 more. 5 of 11 bars have patios.
+nearby: Nearby Loring Park 2 bars North Loop 14 bars Marcy-Holmes 5 bars West Bank 3 bars
+rows (11):
+  The Saloon | every day | 12–7 PM | $4 rail drinks and domestic beers, $5 Absolut flavored… | August 18 2026 · recheck
+  Barrio Tequila Bar | Mon–Fri | 3–6 PM +1 more | $2 off wine & taps, $8 Barrio margarita, $14 Dobel… | July 14 2026 · recheck
+  Day Block Brewing | Sun | 11 AM–12 PM +1 more | Sunday brunch HH: $2 off craft brews | July 13 2026 · recheck
+  Lyon's Pub | every day | 3–6 PM +1 more | $1 off all wine and tap beer | July 13 2026 · recheck
+  CRAVE (Downtown) | Mon, Tue, Wed, Thu, Fri, Sun | 3–5:30 PM | $5 select drinks (Happiest Hour) | Not checked yet
+  Gluek's Restaurant & Bar | Mon–Fri | 3–6 PM | German taps + giant pretzels discounted | Not checked yet
+  Union Rooftop | every day | 3–6 PM +1 more | BOGO cocktails, half-price appetizers | Not checked yet
+  Hell's Kitchen | Mon–Fri | 3–6 PM | Times only. Ask the bar about prices. | August 18 2026 · recheck
+  8th Street Grill | Mon–Fri | 3–7 PM | Discounted taps, wine and call drinks | Not checked yet
+  Brit's Pub | Mon–Fri | 3–6 PM | Discounted pints + pub snacks | Not checked yet
+  The Local | Mon–Fri | 3–6 PM | Big Ginger specials + Irish pub bites | Not checked yet
+### /maple-grove
+title: Maple Grove happy hour: times and deals at 1 bar — 5PM MSP
+h1: Maple Grove happy hour: times and deals at 1 bar
+robots: noindex,follow
+text: Happy hours here start as early as 3 PM and run as late as 6 PM at Maple Tavern. The lowest price listed is $3.50 at Maple Tavern, last checked July 14 2026, needs a recheck. 1 of 1 bar has a patio.
+nearby: Nearby Osseo 1 bar Brooklyn Park 1 bar Anoka 1 bar Crystal 1 bar
+rows (1):
+  Maple Tavern | Mon–Fri | 3–6 PM | $3.50 domestic taps & bottles & rails, $4.50 calls &… | July 14 2026 · recheck
