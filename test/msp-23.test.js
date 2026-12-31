@@ -7,7 +7,7 @@ import { placeFacts, placeRows, placeTable, placeTitle, placeIndexable, relatedP
 import { MISSING_DEAL_TEXT } from '../public/deals.js';
 import { todayChicago } from '../src/lib/verification.js';
 
-const seed = () => structuredClone(JSON.parse(readFileSync(new URL('../seed/bars.json', import.meta.url))).bars);
+const seed = () => structuredClone(JSON.parse(readFileSync(new URL('./fixtures/bars-2026-12-22.json', import.meta.url))).bars);
 const page = async (env, path) => (await get(env, path)).text();
 const robots = html => /<meta name="robots" content="([^"]*)"/.exec(html)?.[1] || '';
 const daysAgo = n => new Date(Date.parse(todayChicago()) - n * 86400000).toISOString().slice(0, 10);
