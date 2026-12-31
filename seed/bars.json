@@ -3074,6 +3074,29 @@
       ]
     },
     {
+      "slug": "don-julio-white-bear-lake",
+      "name": "Don Julio (White Bear Lake)",
+      "city": "white-bear-lake",
+      "neighborhood": "white-bear-lake",
+      "lat": 45.0825,
+      "lng": -93.01168,
+      "website": "https://www.donjuliomexicanrestaurant.com/",
+      "phone": "+16514072888",
+      "address": "4660 Hwy 61 N",
+      "state": "MN",
+      "zip": "55110",
+      "category": "bar-restaurant",
+      "verified": 0,
+      "hh": [
+        {
+          "dow_mask": 31,
+          "start_min": 900,
+          "end_min": 1020,
+          "deals": "Drink specials"
+        }
+      ]
+    },
+    {
       "slug": "drkulas-32-bowl",
       "name": "Drkula's 32 Bowl",
       "city": "inver-grove-heights",
@@ -6005,6 +6028,47 @@
           "start_min": 840,
           "end_min": 1080,
           "deals": "Mon-Fri 2-6pm; Sun all-day: $4 bar pour, $4 domestic tap, $1 off all craft beer; Wed $6 craft beers all day; Thu ('Thirsty Thursday') 6pm+ $1 rail drinks/domestic drafts/house wine"
+        }
+      ]
+    },
+    {
+      "slug": "maison-margaux",
+      "name": "Maison Margaux",
+      "city": "minneapolis",
+      "neighborhood": "north-loop",
+      "lat": 44.98616,
+      "lng": -93.26969,
+      "website": "https://maisonmargauxmpls.com/",
+      "phone": "+16129001800",
+      "address": "224 N 1st St",
+      "state": "MN",
+      "zip": "55401",
+      "category": "bar-restaurant",
+      "verified": 0,
+      "hh": [
+        {
+          "dow_mask": 14,
+          "start_min": 900,
+          "end_min": 1080,
+          "deals": "Social hour: cocktails crafted to your preference"
+        },
+        {
+          "dow_mask": 14,
+          "start_min": 1200,
+          "end_min": 1320,
+          "deals": "Social hour"
+        },
+        {
+          "dow_mask": 48,
+          "start_min": 900,
+          "end_min": 1080,
+          "deals": "Social hour: cocktails crafted to your preference"
+        },
+        {
+          "dow_mask": 48,
+          "start_min": 1260,
+          "end_min": 1380,
+          "deals": "Social hour"
         }
       ]
     },
@@ -9030,6 +9094,31 @@
       "notes": "HH daily 3–5 PM confirmed on official site (smorgiesbar.com). Across from Xcel Energy Center. 127 7th St W."
     },
     {
+      "slug": "sneaky-petes",
+      "name": "Sneaky Pete's",
+      "city": "minneapolis",
+      "neighborhood": "downtown",
+      "lat": 44.98007,
+      "lng": -93.27297,
+      "website": "https://www.ultimatefunbar.com/",
+      "phone": "+16123338820",
+      "address": "14 N 5th St",
+      "state": "MN",
+      "zip": "55403",
+      "category": "bar-restaurant",
+      "verified": 1,
+      "last_verified": "2026-12-30",
+      "deal_source": "https://www.ultimatefunbar.com/",
+      "hh": [
+        {
+          "dow_mask": 126,
+          "start_min": 960,
+          "end_min": 1260,
+          "deals": "Happy hour specials"
+        }
+      ]
+    },
+    {
       "slug": "sonora-mexican-kitchen",
       "name": "Sonora Mexican Kitchen and Bar",
       "city": "minneapolis",
@@ -9607,6 +9696,49 @@
         }
       ],
       "notes": "HH Mon–Sat 2–6 + all day Sun confirmed on official menu (tboxbarandgrill.com). 1431 147th Ave NE, Ham Lake."
+    },
+    {
+      "slug": "taberna",
+      "name": "Taberna",
+      "city": "minneapolis",
+      "neighborhood": "uptown",
+      "lat": 44.94867,
+      "lng": -93.31952,
+      "website": "https://tabernatacos.com/",
+      "phone": "+16125843038",
+      "address": "3126 W Lake St",
+      "state": "MN",
+      "zip": "55416",
+      "category": "bar-restaurant",
+      "verified": 1,
+      "last_verified": "2026-12-30",
+      "deal_source": "https://tabernatacos.com/happy-hour",
+      "hh": [
+        {
+          "dow_mask": 31,
+          "start_min": 900,
+          "end_min": 1080,
+          "deals": "House pours, draft beer and house wine; happy hour food"
+        },
+        {
+          "dow_mask": 31,
+          "start_min": 1260,
+          "end_min": -1,
+          "deals": "House pours, draft beer and house wine; happy hour food"
+        },
+        {
+          "dow_mask": 32,
+          "start_min": 660,
+          "end_min": 1440,
+          "deals": "All-day happy hour"
+        },
+        {
+          "dow_mask": 64,
+          "start_min": 660,
+          "end_min": 1260,
+          "deals": "All-day happy hour"
+        }
+      ]
     },
     {
       "slug": "tavern-19-shakopee",
@@ -10239,6 +10371,31 @@
         }
       ],
       "notes": "Brewpub; dine-in only, no substitutions."
+    },
+    {
+      "slug": "the-hilltop",
+      "name": "The Hilltop",
+      "city": "edina",
+      "neighborhood": "edina",
+      "lat": 44.91103,
+      "lng": -93.35214,
+      "website": "https://www.hilltopedina.com/",
+      "phone": "+19529255628",
+      "address": "5101 Arcadia Ave",
+      "state": "MN",
+      "zip": "55436",
+      "category": "bar-restaurant",
+      "verified": 1,
+      "last_verified": "2026-12-30",
+      "deal_source": "https://www.hilltopedina.com/specials",
+      "hh": [
+        {
+          "dow_mask": 31,
+          "start_min": 900,
+          "end_min": 1020,
+          "deals": "$2 off wine, tap beer, rails and apps; $3 off specialty cocktails"
+        }
+      ]
     },
     {
       "slug": "the-howe",
