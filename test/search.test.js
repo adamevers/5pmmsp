@@ -11,7 +11,7 @@ import { effectiveWindows, openingHours } from '../src/lib/time.js';
 import { parseFilters, filtersQuery, matches } from '../src/lib/filters.js';
 import { parseQuery, scoreBar, byRelevance, words, cleanQuery, compile } from '../src/lib/search.js';
 
-const seed = JSON.parse(readFileSync(new URL('../seed/bars.json', import.meta.url), 'utf8')).bars;
+const seed = JSON.parse(readFileSync(new URL('./fixtures/bars-2026-12-22.json', import.meta.url), 'utf8')).bars;
 // Legacy seed checks are stale and sourceless, so deal text would never be searchable.
 // Give the flagged bars a fresh same-site source so these tests keep covering confirmed deals.
 const checked = b => b.verified && b.website

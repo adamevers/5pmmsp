@@ -10,7 +10,7 @@ import { nowInChicago } from '../src/lib/time.js';
 
 const day = '2026-12-22';
 const read = f => JSON.parse(readFileSync(new URL('../seed/' + f, import.meta.url)));
-const { bars } = read('bars.json');
+const { bars } = JSON.parse(readFileSync(new URL('./fixtures/bars-2026-12-22.json', import.meta.url)));
 const skiplist = read('skiplist.json').skipped;
 const before = JSON.stringify(bars);
 
@@ -92,7 +92,7 @@ test('MSP-2 applies to the seed snapshot, drops Kim’s from the shortlist, and 
 });
 
 test('provenance never calls a seed an approved D1 export', () => {
-  const path = new URL('../seed/bars.json', import.meta.url).pathname;
+  const path = new URL('./fixtures/bars-2026-12-22.json', import.meta.url).pathname;
   assert.match(provenance(path, []).kind, /NOT an approved D1 export/);
   assert.match(provenance(path, ['--d1-export']).kind, /NOT an approved/);
   assert.match(provenance(path, ['--d1-export', '--approved-by', 'Adam']).kind, /approved D1 export \(approved by Adam\)/);
