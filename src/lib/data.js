@@ -17,7 +17,8 @@ export const CITIES = {
   excelsior: 'Excelsior', shakopee: 'Shakopee', waconia: 'Waconia', blaine: 'Blaine',
   fridley: 'Fridley', 'columbia-heights': 'Columbia Heights', 'forest-lake': 'Forest Lake',
   'ham-lake': 'Ham Lake', 'mounds-view': 'Mounds View', andover: 'Andover',
-  'inver-grove-heights': 'Inver Grove Heights',
+  'inver-grove-heights': 'Inver Grove Heights', 'new-brighton': 'New Brighton',
+  'arden-hills': 'Arden Hills', robbinsdale: 'Robbinsdale', 'st-anthony': 'St Anthony',
 };
 
 const MINNEAPOLIS = {
@@ -26,7 +27,8 @@ const MINNEAPOLIS = {
   dinkytown: 'Dinkytown', longfellow: 'Longfellow', 'como-minneapolis': 'Como',
   standish: 'Standish', seward: 'Seward', kingfield: 'Kingfield',
   'linden-hills': 'Linden Hills', 'marcy-holmes': 'Marcy-Holmes',
-  'loring-park': 'Loring Park', tangletown: 'Tangletown',
+  'loring-park': 'Loring Park', tangletown: 'Tangletown', fulton: 'Fulton', nokomis: 'Nokomis',
+  southwest: 'Southwest', powderhorn: 'Powderhorn', 'prospect-park': 'Prospect Park', harrison: 'Harrison',
 };
 const ST_PAUL = {
   'cathedral-hill': 'Cathedral Hill', 'grand-avenue': 'Grand Avenue',

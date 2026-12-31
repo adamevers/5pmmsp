@@ -11,7 +11,7 @@ import { DAY_SLUGS } from '../src/pages.js';
 import { CITIES, HOODS } from '../src/lib/data.js';
 import { parseOffers } from '../public/offers.js';
 
-const seed = JSON.parse(readFileSync(new URL('../seed/bars.json', import.meta.url))).bars;
+const seed = JSON.parse(readFileSync(new URL('./fixtures/bars-2026-12-22.json', import.meta.url))).bars;
 const env = buildEnv(seed);
 const bars = await allBarsWithHH(env.DB);
 const pages = allPages(bars);
