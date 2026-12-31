@@ -20,23 +20,24 @@ export function webUrl(value) {
 
 const PATH_WORDS = /(?:^|[^a-z])(menus?|happy[-_]?hours?|hh|specials?|deals?|events?|drinks?|food)(?:[^a-z]|$)/i;
 const LISTING_HOSTS = /(^|\.)(facebook|instagram|google|yelp|tripadvisor|linktr|tiktok)\.[^.]+$/;
-// The https root of a host and nothing after it: no path, query or fragment.
-const isHomepage = url => url.href === `https://${url.hostname}/`;
+const siteHost = url => url.hostname.replace(/^www\./, '');
 
-// A page on the venue's own host: a menu-like path, or (when `home`) its https homepage.
-function ownPage(website, candidate, home) {
+// A page on the venue's own host. `menuOnly` (the reader link taken from `website`) also needs a menu-like path.
+function ownPage(website, candidate, menuOnly) {
   const site = webUrl(website);
   const page = website === candidate ? site : webUrl(candidate);
-  const host = url => url.hostname.replace(/^www\./, '');
-  if (!site || !page || host(site) !== host(page)) return null;
-  if (!(home && isHomepage(page)) && !PATH_WORDS.test(page.pathname)) return null;
-  if (LISTING_HOSTS.test(host(site))) return null;
+  if (!site || !page || siteHost(site) !== siteHost(page)) return null;
+  if (menuOnly && !PATH_WORDS.test(page.pathname)) return null;
+  if (LISTING_HOSTS.test(siteHost(site))) return null;
   return page.href;
 }
 
-// Read only from deal_source, never from website: the recheck tool writes
-// deal_source after it found the quoted days and times on that exact page.
-export const dealSource = bar => (bar.deal_source ? ownPage(bar.website, bar.deal_source, true) : null);
+// Read only from deal_source, never from website. The recheck tool writes it after it
+// found the quoted days and times on that exact page, so any https page on the bar's host counts.
+export const dealSource = bar => {
+  const page = bar.deal_source && webUrl(bar.deal_source);
+  return page && page.protocol === 'https:' ? ownPage(bar.website, bar.deal_source, false) : null;
+};
 
 export function dealCheck(bar, today = todayChicago()) {
   const date = checkedDate(bar.last_verified, today);
@@ -47,8 +48,8 @@ export function dealCheck(bar, today = todayChicago()) {
     Date.parse(today) - Date.parse(date) <= FRESH_DAYS * 86400000;
   const state = current ? 'current' : (date || bar.verified) ? 'recheck' : 'unknown';
   // A website that is itself a menu page helps readers but doesn't establish
-  // what was checked. A homepage website is not offered as a menu link.
-  const menu = source ? null : ownPage(bar.website, bar.website, false);
+  // what was checked. Only a menu-like path is offered as a menu link.
+  const menu = source ? null : ownPage(bar.website, bar.website, true);
   return { state, date, source, menu };
 }
 

@@ -34,7 +34,7 @@ export const WARNINGS = {
   'hours-missing': { rule: 'no regular hours', field: 'hours', ui: 'Hours unknown' },
   'hh-never-open': { rule: 'hh present but no window falls inside regular hours', field: 'hh,hours', ui: 'Check happy hour times' },
   'hh-clipped': { rule: 'a window starts or ends outside regular hours (venuecheck.outsideHours)', field: 'hh,hours' },
-  'claim-no-source': { rule: 'verified = 1 without a valid same-host deal_source (menu/specials page or https homepage)', field: 'verified,deal_source' },
+  'claim-no-source': { rule: 'verified = 1 without a valid same-host deal_source (any https page on the bar’s own host)', field: 'verified,deal_source' },
   'claim-no-date': { rule: 'verified = 1 without a valid last_verified', field: 'verified,last_verified' },
   'claim-expired': { rule: `last_verified older than ${FRESH_DAYS} days`, field: 'last_verified' },
   'unverified': { rule: 'verified = 0 and no check date', field: 'verified' },

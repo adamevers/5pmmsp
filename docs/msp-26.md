@@ -1,3 +1,5 @@
+> Superseded by MSP-27: the path-word rule below is gone; `dealSource` now accepts any https page on the bar's own host. The `menu` reader link still uses path words.
+
 # MSP-26: a bar's own homepage counts as deal evidence when it is the recorded deal source
 
 ## The rule

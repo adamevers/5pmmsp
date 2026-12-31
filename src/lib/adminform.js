@@ -115,7 +115,7 @@ export function barFromForm(form, slug, before) {
   if (bar.verified && form.get('revoke')) errors.push('Choose either confirmation or recheck.');
   if (bar.verified) {
     if (!checkedDate(bar.last_verified)) errors.push('Enter a valid check date through today.');
-    if (!dealSource(bar)) errors.push('Link to the page on the venue’s own website that states the deal: a menu or specials page, or the https homepage.');
+    if (!dealSource(bar)) errors.push('Link to the page on the venue’s own website that states the deal: any https page on it.');
   } else if (before) {
     const windows = rows => rows.map(h =>
       JSON.stringify([h.dow_mask, h.start_min, h.end_min, h.deals])).sort().join();
