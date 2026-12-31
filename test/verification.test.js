@@ -31,8 +31,8 @@ test('missing, impossible, noncanonical and future dates never display as checks
 });
 
 test('reject missing evidence, partial windows, unsafe and unrelated links', () => {
-  for (const deal_source of [null, 'https://tap.example/contact', '/menu', 'javascript:alert(1)',
-    'https://tap.example.evil.org/menu', 'https://user@tap.example/hh', 'https://tap.example/#hh']) {
+  for (const deal_source of [null, '/menu', 'javascript:alert(1)',
+    'https://tap.example.evil.org/menu', 'https://user@tap.example/hh']) {
     assert.equal(check({ deal_source }).source, null);
     assert.equal(check({ deal_source }).state, 'recheck');
   }
@@ -91,18 +91,14 @@ test('MSP-26: the https homepage of the bar\'s own host is a deal source', () =>
   assert.equal(src('https://example-bar.com/', 'https://www.example-bar.com'), 'https://www.example-bar.com/');
   assert.equal(src('https://www.example-bar.com/happy-hour', 'HTTPS://Example-Bar.com'), home);
   assert.equal(src('http://example-bar.com', home), home);
-  for (const refused of ['https://example-bar.com/?page=hh', 'https://example-bar.com/?', 'https://example-bar.com?x=1',
-    'https://example-bar.com/#hours', 'https://other-bar.com/', 'https://example-bar.com.evil.org/',
-    'http://example-bar.com/', 'https://example-bar.com/about', 'https://example-bar.com/index.html',
-    'https://example-bar.com//', 'https://example-bar.com:8443/']) {
+  for (const refused of ['https://other-bar.com/', 'https://example-bar.com.evil.org/',
+    'http://example-bar.com/', 'https://example-bar.com:8443/']) {
     assert.equal(src('https://example-bar.com', refused), null, refused);
   }
   for (const social of ['https://www.facebook.com/', 'https://instagram.com/', 'https://linktr.ee/']) {
     assert.equal(src(social, social), null, social);
     assert.equal(src('https://example-bar.com', social), null, social);
   }
-  // Other paths still need a path word.
-  assert.equal(src('https://example-bar.com', 'https://example-bar.com/specials?day=mon'), 'https://example-bar.com/specials?day=mon');
 });
 
 test('MSP-26: only deal_source is read; website alone never makes a bar current', () => {
@@ -128,4 +124,27 @@ test('MSP-26: a homepage source shows and links like a menu page', () => {
   assert.match(home, /<a href="https:\/\/tap\.example\/" target="_blank" rel="noopener noreferrer">Deal source ↗<\/a>/);
   assert.equal(home, menu.replace('https://tap.example/menu', 'https://tap.example/'));
   assert.doesNotMatch(view(null), /<a /);
+});
+
+test('MSP-27: any https page on the bar\'s own host is a deal source', () => {
+  const src = (website, deal_source) => dealSource({ website, deal_source });
+  const page = 'https://example-bar.com/locations/st-anthony/';
+  assert.equal(src('https://example-bar.com', page), page);
+  assert.equal(src('https://example-bar.com', 'https://www.example-bar.com/locations/st-anthony/'), 'https://www.example-bar.com/locations/st-anthony/');
+  assert.equal(src('https://example-bar.com', page + '?loc=2'), page + '?loc=2');
+  assert.equal(src('https://example-bar.com', 'https://example-bar.com/about'), 'https://example-bar.com/about');
+  assert.equal(src('https://example-bar.com', 'https://example-bar.com/?page=hh'), 'https://example-bar.com/?page=hh');
+  for (const refused of ['https://other-bar.com/locations/st-anthony/', 'http://example-bar.com/locations/st-anthony/',
+    'https://example-bar.com.evil.org/locations/', 'https://example-bar.com:8443/x', 'https://user@example-bar.com/x']) {
+    assert.equal(src('https://example-bar.com', refused), null, refused);
+  }
+  assert.equal(src('https://www.facebook.com/tap', 'https://www.facebook.com/tap/about'), null);
+  assert.equal(src('https://example-bar.com', 'https://www.instagram.com/tap/'), null);
+});
+
+test('MSP-27: a bar with an own-site location page as deal_source is current; without it, not', () => {
+  const own = { website: 'https://tap.example', last_verified: '2026-12-20' };
+  const checked = check({ ...own, deal_source: 'https://tap.example/locations/st-anthony/' });
+  assert.deepEqual(checked, { state: 'current', date: '2026-12-20', source: 'https://tap.example/locations/st-anthony/', menu: null });
+  assert.equal(check({ ...own, deal_source: null }).state, 'recheck');
 });
